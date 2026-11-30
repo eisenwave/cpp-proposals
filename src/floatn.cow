@@ -1,0 +1,621 @@
+\: cowel 0.10.2
+\cowel_include("libwg21-9.cow")
+
+\style{
+  .wording td {
+    vertical-align: top;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  table.wording code-block {
+    margin: 0;
+  }
+}
+
+\wg21_head(
+  title = {\tt{using float\i{N}_t = _Float\i{N};}}
+){
+\dl{
+  \dt{Document number:} \dd{\docnum{D4504R0}}
+  \dt{Date:}            \dd{\tt{2026-11-30}}
+  \dt{Audience:}        \dd{SG22}
+  \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
+  \dt{Reply-to:}        \dd{Jan Schultke <\mail{janschultke@gmail.com}>}
+  \dt{GitHub Issue:}    \dd{\ref("https://wg21.link/P4504/github")}
+  \dt{Source:}          \dd{\ref("https://github.com/eisenwave/cpp-proposals/blob/main/src/floatn.cow")}
+}
+\hr
+}
+
+\Babstract{
+The \tcode{std::float\i{N}_t} standard library type aliases
+should be defined as \tcode{\keyword{_Float\i{N}}} keywords.
+}
+
+\h2(listed=false){Contents}
+
+\make_contents
+
+\h2{Introduction}
+
+\ref("P1467R9") introduced the \header{stdfloat} header,
+containing optional extended floating-point types denoted as \tcode{std::float\i{N}_t},
+as well as the notion of extended floating-point types itself.
+This change targeted C++23,
+before the C23 standard was published with \tcode{\keyword{_Float\i{N}}} keywords.
+At the time, it was decided that \tcode{std::float\i{N}_t} aliases
+expand to some implementation-defined type
+which is \em{recommended} but not required to be compatible with \tcode{\keyword{_Float\i{N}}}.
+Specifically, \eelis{basic.extended.fp} states:
+
+\Bquote{
+\recommended
+Any names that the implementation provides
+for the extended floating-point types described in this subsection
+that are in addition to the names declared in the \header{stdfloat} header
+should be chosen to increase compatibility and interoperability
+with the interchange floating types
+\tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, and \tcode{_Float128}
+defined in \IsoC{} H.2.2.
+}
+
+libstdc++ implements this header nowadays,
+and simply define each \tcode{std::float\i{N}_t} alias as \tcode{\keyword{_Float\i{N}}}.
+It would be beneficial to standardize this approach and
+to provide the keywords
+because disregarding the recommendation is quite problematic.
+
+\h3{Why the implementation-defined definition is bad}
+
+Leaving the definition of \tcode{std::float\i{N}_t} aliases implementation-defined
+is problematic for a number of reasons:
+
+\ul{
+  \li{
+    The possible misalignment of \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}}
+    recently resulted in removing suffixed functions such as \tcode{std::sqrtf32}
+    from \ref("P3935R3").
+    It is generally impossible to standardize functions for C++ that have e.g. a \tcode{_Float32}
+    parameter in C because such a type needn't be \tcode{std::float32_t}.
+  }
+  \li{
+    \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}} must have the same
+    ISO/IEC 60559 binary32 representation anyway.
+    However, they may differ in padding bits and alignment.
+    Even if they did, C++ users likely expect the ABI to be compatible.
+    One could pass a \tcode{_Float32*} to a function expecting a \tcode{std::float32_t*} then,
+    without a pointless copy.
+  }
+  \li{
+    If any of these type aliases were distinct from the C type,
+    C++ libraries might need to do extra work
+    to support both \tcode{_Float32} and \tcode{std::float32_t}.
+  }
+  \li{
+    Since there are identical floating-point literals such as \tcode{0.0f32} in both languages,
+    it would be problematic if \tcode{0.0f32}
+    had a different and incompatible type in these languages.
+    This could theoretically mean that \tcode{sqrtf32(0.0f32)} is well-formed in C
+    but ill-formed in C++ because \tcode{sqrtf32} only exists in one language,
+    because \tcode{std::float32_t} is not convertible to \tcode{_Float32} in the C++ frontend
+    (this could happen if \tcode{_Float32} is not considered an extended floating-point type in C++),
+    or for any other reason.
+  }
+}
+
+Overall, there is \em{technically} some implementation freedom for \tcode{std::float\i{N}_t},
+but making use of this freedom is clearly harmful to users.
+Even if the implementation does the \q{right} thing here,
+use of functions such as \tcode{sqrtf32} remains non-portable.
+
+The possible difference in meaning of \tcode{0.0fN} literals is especially concerning:
+imagine if \tcode{42} could be of type \tcode{int} in C but of type
+\tcode{std::int_t} in C++,
+where \tcode{std::int_t} may or may not be the same type as \tcode{int}.
+This would not benefit compatibility.
+
+\h3{Why the lack of keywords is bad}
+
+The lack of \tcode{\keyword{_Float\i{N}}} keywords means that whenever a library author
+wants to provide a header that compiles in both languages and makes use of these types,
+they have to write something along the lines of:
+
+\cppblock{
+#ifdef __cplusplus
+typedef std::float16_t my_lib_float16_t;
+#else
+typedef _Float16 my_lib_float16_t;
+#endif
+
+// ...
+
+void my_lib_function(my_lib_float16_t x);
+}
+
+Requiring everyone to \q{reinvent the compatibility wheel} like this is annoying
+and means that rather than having a unified spelling such as \tcode{_Float16},
+every library author has to invent their own spelling.
+Defining the \tcode{float16_t} type alias in C is not an option
+because it may conflict with the user's own aliases.
+By comparison, if C++ simply provided \tcode{_Float16} as a keyword,
+authors could write C headers that use this keyword without any such compatibility aliases.
+
+\h2{Design}
+
+To address the problems described above,
+\ul{
+  \li{
+    new keywords
+    \tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, and \tcode{_Float128}
+    are introduced, and
+  }
+  \li{
+    the existing aliases
+    \tcode{std::float16_t}, \tcode{std::float32_t},
+    \tcode{std::float64_t}, and \tcode{std::float128_t}
+    are defined as those respective keywords.
+  }
+}
+
+\h3{Do we really need the keywords?}
+
+While it would also be possible to tighten the constraints on \tcode{std::float\i{N}_t} types
+so that they have the same size, alignment,
+and floating-point specific properties as \tcode{\keyword{_Float\i{N}}}
+(rounding, handling of excess precision, etc.)
+without adding new keywords,
+guaranteeing that the types are identical in every regard is relatively difficult.
+Simply defining them as \tcode{\keyword{_Float\i{N}}} puts the burden of ensuring compatibility
+entirely on the implementation:
+\tcode{_Float16} behaving differently in C and in C++ would be analogous to
+\tcode{int} behaving differently in C and in C++.
+
+Defining the aliases as keywords also gives library authors a hard guarantee
+that they support both C and C++ users
+if they use e.g. \tcode{_Float16} in a header
+and that there is only one half-precision standard type they need to support.
+Library authors also need not define their own type aliases for language interoperability;
+they can always use \tcode{_Float16} and they don't even need to include \header{stdfloat}.
+
+Overall, there is no compelling technical reason
+to maintain some kind of compatibility guarantee for \tcode{std::float\i{N}_t}
+without providing the corresponding keywords.
+One reason may be the poor aesthetics of \tcode{\keyword{_Float\i{N}}},
+but if \ref("P3666R5") were accepted,
+there would be precedent for this style of keyword anyway,
+in the form of \tcode{_BitInt}.
+There is also standard library precedent
+such as \tcode{_Exit} and \tcode{\cowel_highlight_phantom{#define }_Atomic}.
+
+\Bnote{
+Even if the aesthetics of \tcode{\keyword{_Float\i{N}}} are not ideal,
+nothing actually forces C++ users to use these in their function definitions;
+they are just nice to have for interoperability.
+Internally, a C++ program can use \tcode{std::float32_t}, such as in:
+\cppblock{
+// lib.h
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// well-formed in both languages if _Float32 is provided:
+_Float32 f(_Float32);
+
+#ifdef __cplusplus
+}
+#endif
+}
+
+\cppblock{
+// lib.cpp
+#include "lib.h"
+#include <stdfloat>
+
+extern "C" std::float32_t f(std::float32_t x) {
+  return x;
+}
+}
+}
+
+\h3{Note on value-preserving conversions}
+
+\tcode{std::float\i{N}_t} types have value-preserving conversions.
+That is, \tcode{std::float32_t} cannot be implicitly converted to \tcode{std::float16_t}.
+At least in theory, the proposal could therefore be a breaking change
+because it would require the implicit conversion from \tcode{_Float32} to \tcode{_Float16}
+to be invalid.
+In practice, that conversion is already disallowed because
+libstdc++ defines \tcode{using float32_t = _Float32;}
+and thus \tcode{_Float32} already has these restricted conversions.
+Therefore, there is no breaking change.
+
+\h3{Note on feature testing}
+
+No feature-test macro is proposed.
+This proposal is a restriction on \tcode{std::float\i{N}_t} aliases,
+and even without designating this change as a DR,
+no implementation in their right mind would define these aliases differently
+between C++ versions.
+There is nothing the user should be testing for.
+If \tcode{__STDCPP_FLOAT\i{N}_T__} is defined,
+they should simply assume that \tcode{\keyword{_Float\i{N}}} is available.
+
+One notable change is that \tcode{\keyword{_Float\i{N}}} keywords are now always defined,
+but their use should be ill-formed if the respective type is not provided.
+Since identifiers starting with an underscore followed by a capital letter are reserved,
+any program using \tcode{_Float\i{N}} is effectively IFNDR already.
+
+\h2{Prior objections}
+
+The question of whether \tcode{\keyword{_Float\i{N}}} keywords should be provided
+was previously discussed during the 2021-10-06 SG22 telecon
+(\ref("https://wiki.isocpp.org/2021_Telecons:Teleconference2021-10-06"){see minutes}),
+with the following polls:
+
+\Bquote{
+\b{POLL}:
+Should the \tcode{\keyword{_Float}} C names be available (through some means) in C++ and
+be used as the types behind the \tcode{std::float*} aliases?
+
+WG14:
+\five_way_poll(5, 1, 0, 0, 0)
+Consensus.
+
+WG21:
+\five_way_poll(2, 2, 3, 0, 2)
+Weak consensus.
+
+SA vote rationale:
+My reasons against were that similar but slightly incompatible types
+is not good for the same names.
+My recommendation to Microsoft would be against.
+For the French national body, I can bring the issue to them.
+}
+
+This question came up again in LEWG during the 2021-11-15 telecon
+(\ref("https://wiki.isocpp.org/2021_Telecons:P1467"){see minutes}),
+with the following poll:
+
+\Bquote{
+\b{POLL}:
+Should we require the C names (\tcode{_Float16}, etc....) to be available
+
+\five_way_poll(1, 1, 6, 10, 1)
+
+\b{Participants}: 25\br
+\b{Outcome}: Consensus against
+}
+
+While the consensus was against at the time,
+there is reason to believe that people would completely change their position.
+The concerns in SG22 and LEWG have always revolved around potential
+misalignment between C and C++,
+and while that concern was valid at the time
+(especially considering C23 was not published yet),
+it has been addressed in the meantime by some implementations doing
+what is being proposed here regardless.
+
+\h2{Implementation experience}
+
+Every implementation that provides \tcode{std::float\i{N}_t} aliases
+already defines them as \tcode{\keyword{_Float\i{N}}}.
+At the time of writing, that only includes libstdc++;
+the MSVC STL provides \header{stdfloat} with no contents
+and libc++ doesn't provide the header at all.
+However, for libc++,
+contributors have already expressed interest in mirroring the libstdc++ approach,
+and since Clang can use both libstdc++ and libc++,
+it would be highly surprising if the definition of \tcode{std::float\i{N}_t} aliases differed.
+
+For reference, see:
+\ul{
+  \li{\url{https://github.com/microsoft/STL/blob/main/stl/inc/stdfloat}}
+  \li{\url{https://github.com/gcc-mirror/gcc/blob/master/libstdc%2B%2B-v3/include/std/stdfloat}}
+  \li{\url{https://github.com/llvm/llvm-project/issues/105196}}
+}
+
+GCC (but not Clang and MSVC) implements the proposed behavior fully,
+which is that e.g. \tcode{int _Float128;} is ill-formed
+regardless of whether \tcode{_Float128} is supported;
+that is because \tcode{_Float128} is always recognized as a keyword in GCC.
+
+\h2{Wording}
+
+The changes are relative to \ref("N5054")
+with the resolution of \ref("CWG3036") applied.
+
+\h4(show_number=false){[lex]}
+
+Add items to the list of keywords in \eelis{tab:lex.key}:
+
+\Bdiff{
+\ins{\tcode{_Float16}}\br
+\ins{\tcode{_Float32}}\br
+\ins{\tcode{_Float64}}\br
+\ins{\tcode{_Float128}}\br
+\tcode{alignas}\br
+\etc\br
+\tcode{while}
+}
+
+Change table \eelis{tab:lex.fcon.type} as follows:
+
+\Bdiff{
+\table(class="wording"){
+  \tr{
+    \th{\grammarterm{floating-point-suffix}}
+    \th{type}
+  }
+  \tr{
+    \td{none}
+    \td{\tcode{double}}
+  }
+  \tr{
+    \td{\tcode{f} or \tcode{F}}
+    \td{\tcode{float}}
+  }
+  \tr{
+    \td{\tcode{l} or \tcode{L}}
+    \td{\tcode{long double}}
+  }
+  \tr{
+    \td{\tcode{f16} or \tcode{F16}}
+    \td{\del{\tcode{std::float16_t}} \ins{\tcode{_Float16}}}
+  }
+  \tr{
+    \td{\tcode{f32} or \tcode{F32}}
+    \td{\del{\tcode{std::float32_t}} \ins{\tcode{_Float32}}}
+  }
+  \tr{
+    \td{\tcode{f64} or \tcode{F64}}
+    \td{\del{\tcode{std::float64_t}} \ins{\tcode{_Float64}}}
+  }
+  \tr{
+    \td{\tcode{f128} or \tcode{F128}}
+    \td{\del{\tcode{std::float128_t}} \ins{\tcode{_Float128}}}
+  }
+  \tr{
+    \td{\tcode{bf16} or \tcode{BF16}}
+    \td{\tcode{std::bfloat16_t}}
+  }
+}
+}
+
+\h4(show_number=false){[basic]}
+
+\cowel_macro("change_basic_extended_fp"){
+\Bdiff{
+If the implementation supports an extended floating-point type\iref{basic.fundamental}
+whose properties are specified
+by the ISO/IEC 60559 floating-point interchange format binary\cowel_put, then
+\ins{\tcode{_Float\cowel_put} names such a type,}
+the type alias \tcode{std::float\cowel_put{}_t} is declared in the header \header{stdfloat}
+and names \del{such a type} \ins{\tcode{_Float\cowel_put}},
+the macro \tcode{__STDCPP_FLOAT\cowel_put{}_T__} is defined\iref{cpp.predefined}, and
+the floating-point literal suffixes \tcode{f\cowel_put} and \tcode{F\cowel_put} are supported\iref{lex.fcon}.
+}
+}
+
+Change \eelis{basic.extended.fp#1} as follows:
+
+\change_basic_extended_fp{16}
+
+Change \eelis{basic.extended.fp#2} as follows:
+
+\change_basic_extended_fp{32}
+
+Change \eelis{basic.extended.fp#3} as follows:
+
+\change_basic_extended_fp{64}
+
+Change \eelis{basic.extended.fp#4} as follows:
+
+\change_basic_extended_fp{128}
+
+Delete \eelis{basic.extended.fp#7}:
+
+\Bdel{
+\recommended
+Any names that the implementation provides
+for the extended floating-point types described in this subsection
+that are in addition to the names declared in the \header{stdfloat} header
+should be chosen to increase compatibility and interoperability
+with the interchange floating types
+\tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, and \tcode{_Float128}
+defined in \IsoC{} H.2.2.
+}
+
+\h4(show_number=false){[dcl]}
+
+Change \eelis{dcl.type.simple#1} as follows:
+
+\Bdiff{
+The simple type specifiers are
+
+\dl(class="grammar"){
+  \dt{\grammarterm{simple-type-specifier}:}
+  \dd{\opt{nested-name-specifier} type-name}
+  \dd{\etc}
+  \dd{\tcode{float}}
+  \dd{\tcode{double}}
+  \dd{\ins{\tcode{_Float16}}}
+  \dd{\ins{\tcode{_Float32}}}
+  \dd{\ins{\tcode{_Float64}}}
+  \dd{\ins{\tcode{_Float128}}}
+  \dd{\tcode{void}}
+
+  \dt{\etc}
+}
+}
+
+Change table \eelis{tab:dcl.type.simple} as follows:
+
+\cowel_macro("dcl_type_simple_row"){\tr{\td{\tcode{\cowel_put{0}}}\td{\q{\tcode{\cowel_put{1}}}}}}
+
+\Bdiff{
+  \table{
+    \tr{
+      \th{Specifier(s)}
+      \th{Type}
+    }
+    \tr{
+      \td{\grammarterm{type-name}}
+      \td{the type named}
+    }
+    \tr{
+      \td{\grammarterm{simple-template-id}}
+      \td{the type as defined in \eelis{temp.names}}
+    }
+    \tr{
+      \td{\grammarterm{decltype-specifier}}
+      \td{the type as defined in \eelis{dcl.type.decltype}}
+    }
+    \tr{
+      \td{\grammarterm{pack-index-specifier}}
+      \td{the type as defined in \eelis{dcl.type.pack.index}}
+    }
+    \tr{
+      \td{\grammarterm{placeholder-type-specifier}}
+      \td{the type as defined in \eelis{dcl.spec.auto}}
+    }
+    \tr{
+      \td{\grammarterm{template-name}}
+      \td{the type as defined in \eelis{dcl.type.class.deduct}}
+    }
+    \tr{
+      \td{\grammarterm{splice-type-specifier}}
+      \td{the type as defined in \eelis{dcl.type.splice}}
+    }
+    \dcl_type_simple_row("char", "char")
+    \dcl_type_simple_row("unsigned char", "unsigned char")
+    \dcl_type_simple_row("signed char", "signed char")
+    \dcl_type_simple_row("char8_t", "char8_t")
+    \dcl_type_simple_row("char16_t", "char16_t")
+    \dcl_type_simple_row("char32_t", "char32_t")
+    \dcl_type_simple_row("bool", "bool")
+    \dcl_type_simple_row("unsigned", "unsigned int")
+    \dcl_type_simple_row("unsigned int", "unsigned int")
+    \dcl_type_simple_row("signed", "int")
+    \dcl_type_simple_row("signed int", "int")
+    \dcl_type_simple_row("int", "int")
+    \dcl_type_simple_row("unsigned short int", "unsigned short int")
+    \dcl_type_simple_row("unsigned short", "unsigned short int")
+    \dcl_type_simple_row("unsigned long int", "unsigned long int")
+    \dcl_type_simple_row("unsigned long", "unsigned long int")
+    \dcl_type_simple_row("unsigned long long int", "unsigned long long int")
+    \dcl_type_simple_row("unsigned long long", "unsigned long long int")
+    \dcl_type_simple_row("signed long int", "long int")
+    \dcl_type_simple_row("signed long", "long int")
+    \dcl_type_simple_row("signed long long int", "long long int")
+    \dcl_type_simple_row("signed long long", "long long int")
+    \dcl_type_simple_row("long long int", "long long int")
+    \dcl_type_simple_row("long long", "long long int")
+    \dcl_type_simple_row("long int", "long int")
+    \dcl_type_simple_row("long", "long int")
+    \dcl_type_simple_row("signed short int", "short int")
+    \dcl_type_simple_row("signed short", "short int")
+    \dcl_type_simple_row("short int", "short int")
+    \dcl_type_simple_row("short", "short int")
+    \dcl_type_simple_row("wchar_t", "wchar_t")
+    \dcl_type_simple_row("float", "float")
+    \dcl_type_simple_row("double", "double")
+    \dcl_type_simple_row("long double", "long double")
+    \tr{
+      \td{\ins{\tcode{_Float16}}}
+      \td{\ins{\q{\tcode{_Float16}}}}
+    }
+    \tr{
+      \td{\ins{\tcode{_Float32}}}
+      \td{\ins{\q{\tcode{_Float32}}}}
+    }
+    \tr{
+      \td{\ins{\tcode{_Float64}}}
+      \td{\ins{\q{\tcode{_Float64}}}}
+    }
+    \tr{
+      \td{\ins{\tcode{_Float128}}}
+      \td{\ins{\q{\tcode{_Float128}}}}
+    }
+    \dcl_type_simple_row("void", "void")
+  }
+}
+
+At the end of \eelis{dcl.type.simple},
+append a new paragraph:
+
+\Bins{
+A \grammarterm{simple-type-specifier} shall not be one of
+\tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, or \tcode{_Float128}
+if the respective type is not provided by the implementation\iref{basic.extended.fp}.
+}
+
+\h4(show_number=false){[stdfloat.syn]}
+
+Change the synopsis in \eelis{stdfloat.syn} as follows:
+
+\Bdiff{
+\itemdecl{
+namespace std {
+  #if defined(__STDCPP_FLOAT16_T__)
+    using float16_t  = \del{decltype(0.0f16)} \ins{_Float16};  //\serif{ see [basic.extended.fp]}
+  #endif
+  #if defined(__STDCPP_FLOAT32_T__)
+    using float32_t  = \del{decltype(0.0f32)} \ins{_Float32};  //\serif{ see [basic.extended.fp]}
+  #endif
+  #if defined(__STDCPP_FLOAT64_T__)
+    using float64_t  = \del{decltype(0.0f64)} \ins{_Float64};  //\serif{ see [basic.extended.fp]}
+  #endif
+  #if defined(__STDCPP_FLOAT128_T__)
+    using float128_t = \del{decltype(0.0f128)} \ins{_Float128}; //\serif{ see [basic.extended.fp]}
+  #endif
+  #if defined(__STDCPP_BFLOAT16_T__)
+    using bfloat16_t = decltype(0.0bf16); //\serif{ see [basic.extended.fp]}
+  #endif
+}
+}
+}
+
+\h2{References}
+
+
+\bib(
+  id = "N5054",
+  title = "Working Draft, Programming Languages — C++",
+  date = "2026-07-16",
+  author = "Thomas Köppe",
+  link = "https://wg21.link/n5054",
+  long_link = "https://open-std.org/jtc1/sc22/wg21/docs/papers/2026/n5054.pdf",
+)\
+\bib(
+  id = "P1467R9",
+  title = "Extended floating-point types and standard names",
+  date = "2022-04-22",
+  author = "David Olsen, Ilya Burylov, Michał Dominiak",
+  link = "https://wg21.link/p1467r9",
+  long_link = "https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p1467r9.html"
+)\
+\bib(
+  id = "P3935R3",
+  title = "Rebasing <cmath> on C23",
+  date = "2026-10-10",
+  author = "Jan Schultke",
+  link = "https://wg21.link/p3935r3",
+  long_link = "https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/p3935r3.html",
+)\
+\bib(
+  id = "P3666R5",
+  title = "Bit-precise integers",
+  date = "2026-10-18",
+  author = "Jan Schultke",
+  link = "https://wg21.link/p3666r5",
+  long_link = "https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2026/p3666r5.html",
+)\
+\bib(
+  id = "CWG3036",
+  title = "Extended floating-point types should not be cv-qualified",
+  date = "2025-06-03",
+  author = "Jan Schultke",
+  link = "https://wg21.link/cwg3036",
+)\
+
+\make_bib
