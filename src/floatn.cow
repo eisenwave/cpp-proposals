@@ -16,7 +16,7 @@
   title = {\tt{using float\i{N}_t = _Float\i{N};}}
 ){
 \dl{
-  \dt{Document number:} \dd{\docnum{D4504R0}}
+  \dt{Document number:} \dd{\docnum{P4504R0}}
   \dt{Date:}            \dd{\tt{2026-12-13}}
   \dt{Audience:}        \dd{SG22}
   \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
@@ -62,7 +62,7 @@ defined in \IsoC{} H.2.2.
 }
 
 libstdc++ implements this header nowadays,
-and simply define each \tcode{std::float\i{N}_t} alias as \tcode{\keyword{_Float\i{N}}}.
+and simply defines each \tcode{std::float\i{N}_t} alias as \tcode{\keyword{_Float\i{N}}}.
 It would be beneficial to standardize this approach and
 to provide the keywords
 because disregarding the recommendation is quite problematic.
@@ -74,16 +74,16 @@ is problematic for a number of reasons:
 
 \ul{
   \li{
-    The possible misalignment of \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}}
-    recently resulted in removing suffixed functions such as \tcode{std::sqrtf32}
+    The possibility of a mismatch between \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}}
+    recently led to the removal of suffixed functions such as \tcode{std::sqrtf32}
     from \ref("P3935R3").
-    It is generally impossible to standardize functions for C++ that have e.g. a \tcode{_Float32}
-    parameter in C because such a type needn't be \tcode{std::float32_t}.
+    It is generally impossible to standardize C++ functions that take, for example,
+    a \tcode{_Float32} parameter in C because such a type need not be \tcode{std::float32_t}.
   }
   \li{
     \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}} must have the same
     ISO/IEC 60559 binary32 representation anyway.
-    However, they may differ in padding bits and alignment,
+    However, they may differ in padding bits, alignment, and name mangling,
     at least in theory;
     in practice, C++ users likely expect the ABI to be compatible.
   }
@@ -100,7 +100,8 @@ is problematic for a number of reasons:
     to support both \tcode{_Float32} and \tcode{std::float32_t}.
   }
   \li{
-    Since there are identical floating-point literals such as \tcode{0.0f32} in both languages,
+    Since there are identical floating-point literals such as \tcode{0.0f32} in both languages
+    (\eelis{lex.fcon}, \ref("https://cstd.eisie.net/c23#H.5.2p2"){C23 §H.5.2 paragraph 2}),
     it would be problematic if \tcode{0.0f32}
     had a different and incompatible type in these languages.
     This could theoretically mean that \tcode{sqrtf32(0.0f32)} is well-formed in C
@@ -140,8 +141,8 @@ typedef _Float16 my_lib_float16_t;
 void my_lib_function(my_lib_float16_t x);
 }
 
-Requiring everyone to \q{reinvent the compatibility wheel} like this is annoying
-and means that rather than having a unified spelling such as \tcode{_Float16},
+Requiring everyone to \q{reinvent the compatibility wheel} like this is annoying:
+instead of having a unified spelling such as \tcode{_Float16},
 every library author has to invent their own spelling.
 Defining the \tcode{float16_t} type alias in C is not an option
 because it may conflict with the user's own aliases.
@@ -155,7 +156,7 @@ To address the problems described above,
   \li{
     new keywords
     \tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, \tcode{_Float128}, and
-    \tcode{_Bfloat16}
+    \tcode{\keyword{_Bfloat16}}
     are introduced, and
   }
   \li{
@@ -229,14 +230,14 @@ extern "C" std::float32_t f(std::float32_t x) {
 
 \h3{Keyword for \tt{std::bfloat16_t}}
 
-This proposal also has a \tcode{\keyword{_Bfloat16}} keyword,
+This proposal also introduces a \tcode{\keyword{_Bfloat16}} keyword,
 which is not available in C, unlike all of the other proposed keywords.
 However, it is likely that C will be extended with some spelling of the
 \ref("https://en.wikipedia.org/wiki/Bfloat16_floating-point_format"){bfloat16 floating-point format}
 in the near future because there is both user demand and hardware support for this type.
 At that point,
 all the issues pointed out in \ref("#why-the-lack-of-keywords-is-bad")
-equally apply to \tcode{std::float16_t}:
+will apply equally to \tcode{std::bfloat16_t}:
 without a spelling that works in both languages,
 everyone needs to invent their own ad-hoc spelling.
 Adding \tcode{\keyword{_Bfloat16}} to C++ proactively solves this issue.
@@ -244,7 +245,7 @@ Adding \tcode{\keyword{_Bfloat16}} to C++ proactively solves this issue.
 \Bnote{
 GCC and Clang already support a \tcode{\keyword{__bf16}} type,
 but this spelling does not follow the same scheme as \tcode{_Float16},
-so it is unfit for standardization./
+so it is unfit for standardization.
 However, \tcode{\keyword{__bf16}} and \tcode{\keyword{_Bfloat16}} could be made into alternative
 spellings of the same type.
 }
@@ -280,9 +281,8 @@ causes compatibility problems with C.
 No feature-test macro is proposed.
 This proposal is a restriction on \tcode{std::float\i{N}_t} aliases,
 and even without designating this change as a DR,
-no implementation in their right mind would define these aliases differently
-between C++ versions.
-There is nothing the user should be testing for.
+no implementation would define these aliases differently between C++ versions.
+There is nothing users need to test for.
 If \tcode{__STDCPP_FLOAT\i{N}_T__} is defined,
 they should simply assume that \tcode{\keyword{_Float\i{N}}} is available.
 
@@ -290,6 +290,39 @@ One notable change is that \tcode{\keyword{_Float\i{N}}} keywords are now always
 but their use should be ill-formed if the respective type is not provided.
 Since identifiers starting with an underscore followed by a capital letter are reserved,
 any program using \tcode{_Float\i{N}} is effectively IFNDR already.
+
+\h3{Note on \tt{_Float128} complications}
+
+A possible criticism of defining \tcode{std::float128_t} as \tcode{_Float128}
+is that it exposes the user more directly to the problems of the latter type.
+In GCC, \tcode{_Float128} is the same type as \tcode{__float128} in the C frontend,
+but distinct from \tcode{__float128} in the C++ frontend.
+Such problems would be even more apparent in Clang if it matched the GCC behavior
+because Clang supports \tcode{_Generic} in both C and C++ mode.
+Thus, the following code using Clang extensions could be written:
+
+\cppblock{
+// Plausible result: false in C++, true in C
+bool same_type = _Generic(0.0f128, __float128: true, default: false);
+}
+
+Of course, this piece of code is contrived,
+but type identity can matter in other practical contexts,
+such as when passing \tcode{_Float128*} arguments to \tcode{__float128*} parameters.
+
+By contrast, \tcode{std::float128_t} only exists in C++ mode,
+and if users picked types using the preprocessor like in \ref("#why-the-lack-of-keywords-is-bad"),
+these type-identity issues could be circumvented.
+That being said, \tcode{0.0f128} is valid in both languages,
+so these issues surface even if the C++ standard never says
+whether \tcode{std::float128_t} is \tcode{_Float128}.
+
+\Bnote{
+\tcode{__float128} must be distinct from \tcode{std::float128_t} in C++
+because \tcode{__float128} is intended to be ABI-compatible
+and mangled identically to \tcode{long double} when \tcode{long double}
+has binary128 representation.
+}
 
 \h2{Prior objections}
 
@@ -348,8 +381,8 @@ the floating-point literals cause incompatibility no matter what.
 Every implementation that provides \tcode{std::float\i{N}_t} aliases
 already defines them as \tcode{\keyword{_Float\i{N}}}.
 At the time of writing, that only includes libstdc++;
-the MSVC STL provides \header{stdfloat} with no contents
-and libc++ doesn't provide the header at all.
+the MSVC STL provides an empty \header{stdfloat} header,
+and libc++ does not provide the header at all.
 However, for libc++,
 contributors have already expressed interest in mirroring the libstdc++ approach,
 and since Clang can use both libstdc++ and libc++,
@@ -410,10 +443,10 @@ For reference, see:
   \li{\url{https://github.com/llvm/llvm-project/issues/105196}}
 }
 
-GCC (but not Clang and MSVC) implements the proposed behavior fully,
-which is that e.g. \tcode{int _Float128;} is ill-formed
-regardless of whether \tcode{_Float128} is supported;
-that is because \tcode{_Float128} is always recognized as a keyword in GCC.
+GCC (unlike Clang and MSVC) fully implements the proposed behavior:
+for example, \tcode{int _Float128;} is ill-formed
+regardless of whether \tcode{_Float128} is supported,
+because GCC always recognizes \tcode{_Float128} as a keyword.
 
 \h2{Wording}
 
@@ -520,7 +553,7 @@ precision in bits (\math{\mi{p}}) of 8,
 maximum exponent (\math{\mi{emax}}) of 127, and
 exponent field width in bits (\math{\mi{w}}) of 8,
 then \ins{\tcode{_Bfloat16} names such a type,}
-the type alias \tcode{std::float16_t} is declared in the header \header{stdfloat}
+the type alias \tcode{std::bfloat16_t} is declared in the header \header{stdfloat}
 and names \del{such a type} \ins{\tcode{_Bfloat16}},
 the macro \tcode{__STDCPP_BFLOAT16_T__} is defined, and
 the floating-point literal suffixes \tcode{bf16} and \tcode{BF16} are supported.

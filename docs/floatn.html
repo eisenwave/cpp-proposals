@@ -1590,7 +1590,7 @@ if (theme !== null) {
 <div class=wg21-head><h1><tt->using float<i>N</i>_t = _Float<i>N</i>;</tt-></h1>
 
 <dl>
-  <dt>Document number:</dt> <dd><a href=https://wg21.link/D4504R0>D4504R0</a></dd>
+  <dt>Document number:</dt> <dd><a href=https://wg21.link/P4504R0>P4504R0</a></dd>
   <dt>Date:</dt>            <dd><tt->2026-12-13</tt-></dd>
   <dt>Audience:</dt>        <dd>SG22</dd>
   <dt>Project:</dt>         <dd>ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21</dd>
@@ -1626,6 +1626,8 @@ as a new <code><h- data-h=kw>_Bfloat16</h-></code> keyword.
 <a href=#note-on-value-preserving-conversions><h3>Note on value-preserving conversions</h3></a>
 <div class=toc-num data-level=3>2.4</div>
 <a href=#note-on-feature-testing><h3>Note on feature testing</h3></a>
+<div class=toc-num data-level=3>2.5</div>
+<a href=#note-on-_float128-complications><h3>Note on <tt->_Float128</tt-> complications</h3></a>
 <div class=toc-num data-level=2>3</div>
 <a href=#prior-objections><h2>Prior objections</h2></a>
 <div class=toc-num data-level=2>4</div>
@@ -1668,7 +1670,7 @@ defined in ISO/IEC 9899:2024 H.2.2.
 </p></blockquote>
 
 <p>libstdc++ implements this header nowadays,
-and simply define each <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> alias as <code><h- data-h=kw>_Float<i>N</i></h-></code>.
+and simply defines each <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> alias as <code><h- data-h=kw>_Float<i>N</i></h-></code>.
 It would be beneficial to standardize this approach and
 to provide the keywords
 because disregarding the recommendation is quite problematic.
@@ -1680,16 +1682,16 @@ is problematic for a number of reasons:
 </p>
 <ul>
   <li>
-    The possible misalignment of <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> and <code><h- data-h=kw>_Float<i>N</i></h-></code>
-    recently resulted in removing suffixed functions such as <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrtf32</h-></code>
+    The possibility of a mismatch between <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> and <code><h- data-h=kw>_Float<i>N</i></h-></code>
+    recently led to the removal of suffixed functions such as <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrtf32</h-></code>
     from <a href="https://wg21%2elink/p3935r3">[P3935R3]</a>.
-    It is generally impossible to standardize functions for C++ that have e.g. a <code><h- data-h=kw_type>_Float32</h-></code>
-    parameter in C because such a type needn't be <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>.
+    It is generally impossible to standardize C++ functions that take, for example,
+    a <code><h- data-h=kw_type>_Float32</h-></code> parameter in C because such a type need not be <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>.
   </li>
   <li>
     <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> and <code><h- data-h=kw>_Float<i>N</i></h-></code> must have the same
     ISO/IEC 60559 binary32 representation anyway.
-    However, they may differ in padding bits and alignment,
+    However, they may differ in padding bits, alignment, and name mangling,
     at least in theory;
     in practice, C++ users likely expect the ABI to be compatible.
   </li>
@@ -1706,7 +1708,8 @@ is problematic for a number of reasons:
     to support both <code><h- data-h=kw_type>_Float32</h-></code> and <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>.
   </li>
   <li>
-    Since there are identical floating-point literals such as <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-></code> in both languages,
+    Since there are identical floating-point literals such as <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-></code> in both languages
+    (<a href=https://eel.is/c++draft/lex.fcon>[lex.fcon]</a>, <a href=https://cstd.eisie.net/c23#H.5.2p2>C23 §H.5.2 paragraph 2</a>),
     it would be problematic if <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-></code>
     had a different and incompatible type in these languages.
     This could theoretically mean that <code><h- data-h=name>sqrtf32</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-><h- data-h=sym_par>)</h-></code> is well-formed in C
@@ -1744,8 +1747,8 @@ they have to write something along the lines of:
 
 <h- data-h=kw_type>void</h-> <h- data-h=name>my_lib_function</h-><h- data-h=sym_par>(</h-><h- data-h=name_type>my_lib_float16_t</h-> <h- data-h=name>x</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-></code-block>
 
-<p>Requiring everyone to <q>reinvent the compatibility wheel</q> like this is annoying
-and means that rather than having a unified spelling such as <code><h- data-h=kw_type>_Float16</h-></code>,
+<p>Requiring everyone to <q>reinvent the compatibility wheel</q> like this is annoying:
+instead of having a unified spelling such as <code><h- data-h=kw_type>_Float16</h-></code>,
 every library author has to invent their own spelling.
 Defining the <code><h- data-h=name_type>float16_t</h-></code> type alias in C is not an option
 because it may conflict with the user's own aliases.
@@ -1759,7 +1762,7 @@ authors could write C headers that use this keyword without any such compatibili
   <li>
     new keywords
     <code><h- data-h=kw_type>_Float16</h-></code>, <code><h- data-h=kw_type>_Float32</h-></code>, <code><h- data-h=kw_type>_Float64</h-></code>, <code><h- data-h=kw_type>_Float128</h-></code>, and
-    <code><h- data-h=name>_Bfloat16</h-></code>
+    <code><h- data-h=kw>_Bfloat16</h-></code>
     are introduced, and
   </li>
   <li>
@@ -1829,14 +1832,14 @@ Internally, a C++ program can use <code><h- data-h=name>std</h-><h- data-h=sym_o
 
 <h3 id=keyword-for-std::bfloat16_t><a class=para href=#keyword-for-std::bfloat16_t></a>2.2. Keyword for <tt->std::bfloat16_t</tt-></h3>
 
-<p>This proposal also has a <code><h- data-h=kw>_Bfloat16</h-></code> keyword,
+<p>This proposal also introduces a <code><h- data-h=kw>_Bfloat16</h-></code> keyword,
 which is not available in C, unlike all of the other proposed keywords.
 However, it is likely that C will be extended with some spelling of the
 <a href=https://en.wikipedia.org/wiki/Bfloat16_floating-point_format>bfloat16 floating-point format</a>
 in the near future because there is both user demand and hardware support for this type.
 At that point,
 all the issues pointed out in <a href=#why-the-lack-of-keywords-is-bad>§1.2. Why the lack of keywords is bad</a>
-equally apply to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code>:
+will apply equally to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code>:
 without a spelling that works in both languages,
 everyone needs to invent their own ad-hoc spelling.
 Adding <code><h- data-h=kw>_Bfloat16</h-></code> to C++ proactively solves this issue.
@@ -1844,7 +1847,7 @@ Adding <code><h- data-h=kw>_Bfloat16</h-></code> to C++ proactively solves this 
 <note-block><p><intro-></intro-> 
 GCC and Clang already support a <code><h- data-h=kw>__bf16</h-></code> type,
 but this spelling does not follow the same scheme as <code><h- data-h=kw_type>_Float16</h-></code>,
-so it is unfit for standardization./
+so it is unfit for standardization.
 However, <code><h- data-h=kw>__bf16</h-></code> and <code><h- data-h=kw>_Bfloat16</h-></code> could be made into alternative
 spellings of the same type.
 </p></note-block>
@@ -1878,9 +1881,8 @@ causes compatibility problems with C.
 <p>No feature-test macro is proposed.
 This proposal is a restriction on <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> aliases,
 and even without designating this change as a DR,
-no implementation in their right mind would define these aliases differently
-between C++ versions.
-There is nothing the user should be testing for.
+no implementation would define these aliases differently between C++ versions.
+There is nothing users need to test for.
 If <code><h- data-h=name>__STDCPP_FLOAT</h-><i><h- data-h=name>N</h-></i><h- data-h=name>_T__</h-></code> is defined,
 they should simply assume that <code><h- data-h=kw>_Float<i>N</i></h-></code> is available.
 </p>
@@ -1889,6 +1891,37 @@ but their use should be ill-formed if the respective type is not provided.
 Since identifiers starting with an underscore followed by a capital letter are reserved,
 any program using <code><h- data-h=name>_Float</h-><i><h- data-h=name>N</h-></i></code> is effectively IFNDR already.
 </p>
+<h3 id=note-on-_float128-complications><a class=para href=#note-on-_float128-complications></a>2.5. Note on <tt->_Float128</tt-> complications</h3>
+
+<p>A possible criticism of defining <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code> as <code><h- data-h=kw_type>_Float128</h-></code>
+is that it exposes the user more directly to the problems of the latter type.
+In GCC, <code><h- data-h=kw_type>_Float128</h-></code> is the same type as <code><h- data-h=kw_type>__float128</h-></code> in the C frontend,
+but distinct from <code><h- data-h=kw_type>__float128</h-></code> in the C++ frontend.
+Such problems would be even more apparent in Clang if it matched the GCC behavior
+because Clang supports <code><h- data-h=kw>_Generic</h-></code> in both C and C++ mode.
+Thus, the following code using Clang extensions could be written:
+</p>
+<code-block><h- data-h=cmt_dlim>//</h-><h- data-h=cmt> Plausible result: false in C++, true in C</h->
+<h- data-h=kw_type>bool</h-> <h- data-h=name>same_type</h-> <h- data-h=sym_op>=</h-> <h- data-h=kw>_Generic</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f128</h-><h- data-h=sym_punc>,</h-> <h- data-h=kw_type>__float128</h-><h- data-h=sym_punc>:</h-> <h- data-h=bool>true</h-><h- data-h=sym_punc>,</h-> <h- data-h=kw>default</h-><h- data-h=sym_punc>:</h-> <h- data-h=bool>false</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-></code-block>
+
+<p>Of course, this piece of code is contrived,
+but type identity can matter in other practical contexts,
+such as when passing <code><h- data-h=kw_type>_Float128</h-><h- data-h=sym_op>*</h-></code> arguments to <code><h- data-h=kw_type>__float128</h-><h- data-h=sym_op>*</h-></code> parameters.
+</p>
+<p>By contrast, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code> only exists in C++ mode,
+and if users picked types using the preprocessor like in <a href=#why-the-lack-of-keywords-is-bad>§1.2. Why the lack of keywords is bad</a>,
+these type-identity issues could be circumvented.
+That being said, <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f128</h-></code> is valid in both languages,
+so these issues surface even if the C++ standard never says
+whether <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code> is <code><h- data-h=kw_type>_Float128</h-></code>.
+</p>
+<note-block><p><intro-></intro-> 
+<code><h- data-h=kw_type>__float128</h-></code> must be distinct from <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code> in C++
+because <code><h- data-h=kw_type>__float128</h-></code> is intended to be ABI-compatible
+and mangled identically to <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code> when <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code>
+has binary128 representation.
+</p></note-block>
+
 <h2 id=prior-objections><a class=para href=#prior-objections></a>3. Prior objections</h2>
 
 <p>The question of whether <code><h- data-h=kw>_Float<i>N</i></h-></code> keywords should be provided
@@ -1955,8 +1988,8 @@ the floating-point literals cause incompatibility no matter what.
 <p>Every implementation that provides <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> aliases
 already defines them as <code><h- data-h=kw>_Float<i>N</i></h-></code>.
 At the time of writing, that only includes libstdc++;
-the MSVC STL provides <code><h- data-h=str>&lt;stdfloat&gt;</h-></code> with no contents
-and libc++ doesn't provide the header at all.
+the MSVC STL provides an empty <code><h- data-h=str>&lt;stdfloat&gt;</h-></code> header,
+and libc++ does not provide the header at all.
 However, for libc++,
 contributors have already expressed interest in mirroring the libstdc++ approach,
 and since Clang can use both libstdc++ and libc++,
@@ -2017,10 +2050,10 @@ it would be highly surprising if the definition of <code><h- data-h=name>std</h-
   <li><a href=https://github.com/llvm/llvm-project/issues/105196 class=sans>https://github.com/llvm/llvm-project/issues/105196</a></li>
 </ul>
 
-<p>GCC (but not Clang and MSVC) implements the proposed behavior fully,
-which is that e.g. <code><h- data-h=kw_type>int</h-> <h- data-h=kw_type>_Float128</h-><h- data-h=sym_punc>;</h-></code> is ill-formed
-regardless of whether <code><h- data-h=kw_type>_Float128</h-></code> is supported;
-that is because <code><h- data-h=kw_type>_Float128</h-></code> is always recognized as a keyword in GCC.
+<p>GCC (unlike Clang and MSVC) fully implements the proposed behavior:
+for example, <code><h- data-h=kw_type>int</h-> <h- data-h=kw_type>_Float128</h-><h- data-h=sym_punc>;</h-></code> is ill-formed
+regardless of whether <code><h- data-h=kw_type>_Float128</h-></code> is supported,
+because GCC always recognizes <code><h- data-h=kw_type>_Float128</h-></code> as a keyword.
 </p>
 <h2 id=wording><a class=para href=#wording></a>5. Wording</h2>
 
@@ -2160,7 +2193,7 @@ precision in bits (<math display=inline><mi>p</mi></math>) of 8,
 maximum exponent (<math display=inline><mi>emax</mi></math>) of 127, and
 exponent field width in bits (<math display=inline><mi>w</mi></math>) of 8,
 then <ins><code><h- data-h=name>_Bfloat16</h-></code> names such a type,</ins>
-the type alias <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code> is declared in the header <code><h- data-h=str>&lt;stdfloat&gt;</h-></code>
+the type alias <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code> is declared in the header <code><h- data-h=str>&lt;stdfloat&gt;</h-></code>
 and names <del>such a type</del> <ins><code><h- data-h=name>_Bfloat16</h-></code></ins>,
 the macro <code><h- data-h=name>__STDCPP_BFLOAT16_T__</h-></code> is defined, and
 the floating-point literal suffixes <code><h- data-h=name>bf16</h-></code> and <code><h- data-h=name>BF16</h-></code> are supported.
