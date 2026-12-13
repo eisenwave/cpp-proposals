@@ -1591,7 +1591,7 @@ if (theme !== null) {
 
 <dl>
   <dt>Document number:</dt> <dd><a href=https://wg21.link/D4504R0>D4504R0</a></dd>
-  <dt>Date:</dt>            <dd><tt->2026-11-30</tt-></dd>
+  <dt>Date:</dt>            <dd><tt->2026-12-13</tt-></dd>
   <dt>Audience:</dt>        <dd>SG22</dd>
   <dt>Project:</dt>         <dd>ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21</dd>
   <dt>Reply-to:</dt>        <dd>Jan Schultke &lt;<a href=mailto:janschultke@gmail.com class=sans>janschultke@gmail.com</a>&gt;</dd>
@@ -1604,6 +1604,8 @@ if (theme !== null) {
 <abstract-block><p><intro-></intro-> 
 The <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> standard library type aliases
 should be defined as <code><h- data-h=kw>_Float<i>N</i></h-></code> keywords.
+<code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code> should be defined
+as a new <code><h- data-h=kw>_Bfloat16</h-></code> keyword.
 </p></abstract-block>
 
 <h2 id=contents><a class=para href=#contents></a>Contents</h2>
@@ -1619,8 +1621,10 @@ should be defined as <code><h- data-h=kw>_Float<i>N</i></h-></code> keywords.
 <div class=toc-num data-level=3>2.1</div>
 <a href=#do-we-really-need-the-keywords><h3>Do we really need the keywords?</h3></a>
 <div class=toc-num data-level=3>2.2</div>
-<a href=#note-on-value-preserving-conversions><h3>Note on value-preserving conversions</h3></a>
+<a href=#keyword-for-std::bfloat16_t><h3>Keyword for <tt->std::bfloat16_t</tt-></h3></a>
 <div class=toc-num data-level=3>2.3</div>
+<a href=#note-on-value-preserving-conversions><h3>Note on value-preserving conversions</h3></a>
+<div class=toc-num data-level=3>2.4</div>
 <a href=#note-on-feature-testing><h3>Note on feature testing</h3></a>
 <div class=toc-num data-level=2>3</div>
 <a href=#prior-objections><h2>Prior objections</h2></a>
@@ -1685,14 +1689,20 @@ is problematic for a number of reasons:
   <li>
     <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> and <code><h- data-h=kw>_Float<i>N</i></h-></code> must have the same
     ISO/IEC 60559 binary32 representation anyway.
-    However, they may differ in padding bits and alignment.
-    Even if they did, C++ users likely expect the ABI to be compatible.
-    One could pass a <code><h- data-h=kw_type>_Float32</h-><h- data-h=sym_op>*</h-></code> to a function expecting a <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-><h- data-h=sym_op>*</h-></code> then,
-    without a pointless copy.
+    However, they may differ in padding bits and alignment,
+    at least in theory;
+    in practice, C++ users likely expect the ABI to be compatible.
+  </li>
+  <li>
+    One could pass a <code><h- data-h=kw_type>_Float32</h-><h- data-h=sym_op>*</h-></code> to a function expecting a <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-><h- data-h=sym_op>*</h-></code>.
+    If a C++ compiler provides a <code><h- data-h=kw_type>_Float32</h-></code> type as an extension for C compatibility
+    and that type is <em>not</em> <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>,
+    pointers may not be interchangeable and unnecessary copies and allocations
+    may be necessary to exchange data.
   </li>
   <li>
     If any of these type aliases were distinct from the C type,
-    C++ libraries might need to do extra work
+    C++ libraries may need to do extra work
     to support both <code><h- data-h=kw_type>_Float32</h-></code> and <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>.
   </li>
   <li>
@@ -1748,13 +1758,15 @@ authors could write C headers that use this keyword without any such compatibili
 </p><ul>
   <li>
     new keywords
-    <code><h- data-h=kw_type>_Float16</h-></code>, <code><h- data-h=kw_type>_Float32</h-></code>, <code><h- data-h=kw_type>_Float64</h-></code>, and <code><h- data-h=kw_type>_Float128</h-></code>
+    <code><h- data-h=kw_type>_Float16</h-></code>, <code><h- data-h=kw_type>_Float32</h-></code>, <code><h- data-h=kw_type>_Float64</h-></code>, <code><h- data-h=kw_type>_Float128</h-></code>, and
+    <code><h- data-h=name>_Bfloat16</h-></code>
     are introduced, and
   </li>
   <li>
     the existing aliases
     <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code>, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>,
-    <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float64_t</h-></code>, and <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code>
+    <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float64_t</h-></code>, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code>, and
+    <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code>
     are defined as those respective keywords.
   </li>
 </ul>
@@ -1780,7 +1792,7 @@ Library authors also need not define their own type aliases for language interop
 they can always use <code><h- data-h=kw_type>_Float16</h-></code> and they don't even need to include <code><h- data-h=str>&lt;stdfloat&gt;</h-></code>.
 </p>
 <p>Overall, there is no compelling technical reason
-to maintain some kind of compatibility guarantee for <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code>
+to maintain some kind of compatibility recommendation for <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code>
 without providing the corresponding keywords.
 One reason may be the poor aesthetics of <code><h- data-h=kw>_Float<i>N</i></h-></code>,
 but if <a href="https://wg21%2elink/p3666r5">[P3666R5]</a> were accepted,
@@ -1815,19 +1827,53 @@ Internally, a C++ program can use <code><h- data-h=name>std</h-><h- data-h=sym_o
 <h- data-h=sym_brac>}</h-></code-block>
 </note-block>
 
-<h3 id=note-on-value-preserving-conversions><a class=para href=#note-on-value-preserving-conversions></a>2.2. Note on value-preserving conversions</h3>
+<h3 id=keyword-for-std::bfloat16_t><a class=para href=#keyword-for-std::bfloat16_t></a>2.2. Keyword for <tt->std::bfloat16_t</tt-></h3>
+
+<p>This proposal also has a <code><h- data-h=kw>_Bfloat16</h-></code> keyword,
+which is not available in C, unlike all of the other proposed keywords.
+However, it is likely that C will be extended with some spelling of the
+<a href=https://en.wikipedia.org/wiki/Bfloat16_floating-point_format>bfloat16 floating-point format</a>
+in the near future because there is both user demand and hardware support for this type.
+At that point,
+all the issues pointed out in <a href=#why-the-lack-of-keywords-is-bad>§1.2. Why the lack of keywords is bad</a>
+equally apply to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code>:
+without a spelling that works in both languages,
+everyone needs to invent their own ad-hoc spelling.
+Adding <code><h- data-h=kw>_Bfloat16</h-></code> to C++ proactively solves this issue.
+</p>
+<note-block><p><intro-></intro-> 
+GCC and Clang already support a <code><h- data-h=kw>__bf16</h-></code> type,
+but this spelling does not follow the same scheme as <code><h- data-h=kw_type>_Float16</h-></code>,
+so it is unfit for standardization./
+However, <code><h- data-h=kw>__bf16</h-></code> and <code><h- data-h=kw>_Bfloat16</h-></code> could be made into alternative
+spellings of the same type.
+</p></note-block>
+
+<h3 id=note-on-value-preserving-conversions><a class=para href=#note-on-value-preserving-conversions></a>2.3. Note on value-preserving conversions</h3>
 
 <p><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> types have value-preserving conversions.
 That is, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code> cannot be implicitly converted to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code>.
-At least in theory, the proposal could therefore be a breaking change
+At least in theory, the proposal could be a breaking change
 because it would require the implicit conversion from <code><h- data-h=kw_type>_Float32</h-></code> to <code><h- data-h=kw_type>_Float16</h-></code>
 to be invalid.
-In practice, that conversion is already disallowed because
+In practice, that conversion is already disallowed in every C++ compiler.
 libstdc++ defines <code><h- data-h=kw>using</h-> <h- data-h=name_type>float32_t</h-> <h- data-h=sym_op>=</h-> <h- data-h=kw_type>_Float32</h-><h- data-h=sym_punc>;</h-></code>
 and thus <code><h- data-h=kw_type>_Float32</h-></code> already has these restricted conversions.
-Therefore, there is no breaking change.
 </p>
-<h3 id=note-on-feature-testing><a class=para href=#note-on-feature-testing></a>2.3. Note on feature testing</h3>
+<p>These value-preserving conversions also introduce an incompatibility with C,
+but that incompatibility is pre-existing:
+</p>
+<code-block><h- data-h=cmt_dlim>//</h-><h- data-h=cmt> OK in both C23 and C++23, assuming 0.0f32 and 0.0f64 are supported:</h->
+<h- data-h=kw>auto</h-> <h- data-h=name>zero32</h-> <h- data-h=sym_op>=</h-> <h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-><h- data-h=sym_punc>;</h->
+<h- data-h=kw>auto</h-> <h- data-h=name>zero64</h-> <h- data-h=sym_op>=</h-> <h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f64</h-><h- data-h=sym_punc>;</h->
+<h- data-h=cmt_dlim>//</h-><h- data-h=cmt> ill-formed C++, valid C23:</h->
+<h- data-h=name>zero32</h-> <h- data-h=sym_op>=</h-> <h- data-h=name>zero64</h-><h- data-h=sym_punc>;</h-></code-block>
+
+<p>Even without requiring <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-> <h- data-h=sym_op>=</h-> <h- data-h=kw_type>_Float32</h-></code>,
+the fact that <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-></code> is of a type with value-preserving conversions
+causes compatibility problems with C.
+</p>
+<h3 id=note-on-feature-testing><a class=para href=#note-on-feature-testing></a>2.4. Note on feature testing</h3>
 
 <p>No feature-test macro is proposed.
 This proposal is a restriction on <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> aliases,
@@ -1901,6 +1947,8 @@ and while that concern was valid at the time
 (especially considering C23 was not published yet),
 it has been addressed in the meantime by some implementations doing
 what is being proposed here regardless.
+Furthermore, as explained in <a href=#note-on-value-preserving-conversions>§2.3. Note on value-preserving conversions</a>,
+the floating-point literals cause incompatibility no matter what.
 </p>
 <h2 id=implementation-experience><a class=para href=#implementation-experience></a>4. Implementation experience</h2>
 
@@ -1914,6 +1962,54 @@ contributors have already expressed interest in mirroring the libstdc++ approach
 and since Clang can use both libstdc++ and libc++,
 it would be highly surprising if the definition of <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> aliases differed.
 </p>
+<p>See also the table below for an overview:
+</p>
+<style>
+  .center {
+    margin-left: auto;
+    margin-right: auto;
+  }
+</style>
+
+<table class=center>
+  <tr>
+    <th>Type</th>
+    <th>GCC/libstdc++</th>
+    <th>Clang/libc++</th>
+    <th>MSVC STL</th>
+  </tr>
+  <tr>
+    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code></td>
+    <td>✅ <code><h- data-h=kw_type>_Float16</h-></code></td>
+    <td>🚧 Not defined, but <code><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f16</h-></code> is of type <code><h- data-h=kw_type>_Float16</h-></code></td>
+    <td>❌ No support</td>
+  </tr>
+  <tr>
+    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code></td>
+    <td>✅ <code><h- data-h=kw_type>_Float32</h-></code></td>
+    <td>❌ No support</td>
+    <td>❌ No support</td>
+  </tr>
+  <tr>
+    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float64_t</h-></code></td>
+    <td>✅ <code><h- data-h=kw_type>_Float64</h-></code></td>
+    <td>❌ No support</td>
+    <td>❌ No support</td>
+  </tr>
+  <tr>
+    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code></td>
+    <td>✅ <code><h- data-h=kw_type>_Float128</h-></code></td>
+    <td>❌ No support</td>
+    <td>❌ No support</td>
+  </tr>
+  <tr>
+    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code></td>
+    <td>✅ <code><h- data-h=kw>__bf16</h-></code></td>
+    <td>🚧 Not defined, but <code><h- data-h=kw>__bf16</h-></code> exists</td>
+    <td>❌ No support</td>
+  </tr>
+</table>
+
 <p>For reference, see:
 </p><ul>
   <li><a href=https://github.com/microsoft/STL/blob/main/stl/inc/stdfloat class=sans>https://github.com/microsoft/STL/blob/main/stl/inc/stdfloat</a></li>
@@ -1940,6 +2036,7 @@ with the resolution of <a href="https://wg21%2elink/cwg3036">[CWG3036]</a> appli
 <ins><code><h- data-h=kw_type>_Float32</h-></code></ins><br/>
 <ins><code><h- data-h=kw_type>_Float64</h-></code></ins><br/>
 <ins><code><h- data-h=kw_type>_Float128</h-></code></ins><br/>
+<ins><code><h- data-h=kw>_Bfloat16</h-></code></ins><br/>
 <code><h- data-h=kw>alignas</h-></code><br/>
 […]<br/>
 <code><h- data-h=kw_ctrl>while</h-></code>
@@ -1983,7 +2080,7 @@ with the resolution of <a href="https://wg21%2elink/cwg3036">[CWG3036]</a> appli
   </tr>
   <tr>
     <td><code><h- data-h=name>bf16</h-></code> or <code><h- data-h=name>BF16</h-></code></td>
-    <td><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code></td>
+    <td><del><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>bfloat16_t</h-></code></del> <ins><code><code><h- data-h=name><h- data-h=name>_Bfloat16</h-></h-></code></code></ins></td>
   </tr>
 </table>
 </diff-block>
@@ -2052,6 +2149,23 @@ the floating-point literal suffixes <code><h- data-h=name>f</h-><h- data-h=name>
 </p></diff-block>
 
 
+<p>Change <a href=https://eel.is/c++draft/basic.extended.fp#5>[basic.extended.fp] paragraph 5</a> as follows:
+</p>
+<diff-block>
+<p>If the implementation supports an extended floating-point type with the properties,
+as specified by ISO/IEC 60559, of
+radix (<math display=inline><mi>b</mi></math>) of 2,
+storage width in bits (<math display=inline><mi>k</mi></math>) of 16,
+precision in bits (<math display=inline><mi>p</mi></math>) of 8,
+maximum exponent (<math display=inline><mi>emax</mi></math>) of 127, and
+exponent field width in bits (<math display=inline><mi>w</mi></math>) of 8,
+then <ins><code><h- data-h=name>_Bfloat16</h-></code> names such a type,</ins>
+the type alias <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float16_t</h-></code> is declared in the header <code><h- data-h=str>&lt;stdfloat&gt;</h-></code>
+and names <del>such a type</del> <ins><code><h- data-h=name>_Bfloat16</h-></code></ins>,
+the macro <code><h- data-h=name>__STDCPP_BFLOAT16_T__</h-></code> is defined, and
+the floating-point literal suffixes <code><h- data-h=name>bf16</h-></code> and <code><h- data-h=name>BF16</h-></code> are supported.
+</p></diff-block>
+
 <p>Delete <a href=https://eel.is/c++draft/basic.extended.fp#7>[basic.extended.fp] paragraph 7</a>:
 </p>
 <del-block>
@@ -2082,6 +2196,7 @@ defined in ISO/IEC 9899:2024 H.2.2.
   <dd><ins><code><h- data-h=kw_type>_Float32</h-></code></ins></dd>
   <dd><ins><code><h- data-h=kw_type>_Float64</h-></code></ins></dd>
   <dd><ins><code><h- data-h=kw_type>_Float128</h-></code></ins></dd>
+  <dd><ins><code><h- data-h=kw>_Bfloat16</h-></code></ins></dd>
   <dd><code><h- data-h=kw_type>void</h-></code></dd>
 
   <dt>[…]</dt>
@@ -2176,6 +2291,10 @@ defined in ISO/IEC 9899:2024 H.2.2.
       <td><ins><code><h- data-h=kw_type>_Float128</h-></code></ins></td>
       <td><ins><q><code><h- data-h=kw_type>_Float128</h-></code></q></ins></td>
     </tr>
+    <tr>
+      <td><ins><code><h- data-h=kw>_Bfloat16</h-></code></ins></td>
+      <td><ins><q><code><h- data-h=kw>_Bfloat16</h-></code></q></ins></td>
+    </tr>
     <tr><td><code><h- data-h=kw_type>void</h-></code></td><td><q><code><h- data-h=kw_type>void</h-></code></q></td></tr>
   </table>
 </diff-block>
@@ -2185,7 +2304,8 @@ append a new paragraph:
 </p>
 <ins-block>
 <p>A <g-term>simple-type-specifier</g-term> shall not be one of
-<code><h- data-h=kw_type>_Float16</h-></code>, <code><h- data-h=kw_type>_Float32</h-></code>, <code><h- data-h=kw_type>_Float64</h-></code>, or <code><h- data-h=kw_type>_Float128</h-></code>
+<code><h- data-h=kw_type>_Float16</h-></code>, <code><h- data-h=kw_type>_Float32</h-></code>, <code><h- data-h=kw_type>_Float64</h-></code>, <code><h- data-h=kw_type>_Float128</h-></code>, or
+<code><h- data-h=kw>_Bfloat16</h-></code>
 if the respective type is not provided by the implementation (<a href=https://eel.is/c++draft/basic.extended.fp>[basic.extended.fp]</a>).
 </p></ins-block>
 
@@ -2196,19 +2316,19 @@ if the respective type is not provided by the implementation (<a href=https://ee
 <diff-block>
 <code-block class=borderless><h- data-h=kw>namespace</h-> <h- data-h=name>std</h-> <h- data-h=sym_brac>{</h->
   <h- data-h=name_mac>#if defined(__STDCPP_FLOAT16_T__)</h->
-    <h- data-h=kw>using</h-> <h- data-h=name_type>float16_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f16</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float16</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
+    <h- data-h=kw>using</h-> <h- data-h=name_type>float16_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f16</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float16</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
   <h- data-h=name_mac>#endif</h->
   <h- data-h=name_mac>#if defined(__STDCPP_FLOAT32_T__)</h->
-    <h- data-h=kw>using</h-> <h- data-h=name_type>float32_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float32</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
+    <h- data-h=kw>using</h-> <h- data-h=name_type>float32_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f32</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float32</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
   <h- data-h=name_mac>#endif</h->
   <h- data-h=name_mac>#if defined(__STDCPP_FLOAT64_T__)</h->
-    <h- data-h=kw>using</h-> <h- data-h=name_type>float64_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f64</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float64</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
+    <h- data-h=kw>using</h-> <h- data-h=name_type>float64_t</h->  <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f64</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float64</h-></ins><h- data-h=sym_punc>;</h->  <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
   <h- data-h=name_mac>#endif</h->
   <h- data-h=name_mac>#if defined(__STDCPP_FLOAT128_T__)</h->
-    <h- data-h=kw>using</h-> <h- data-h=name_type>float128_t</h-> <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f128</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float128</h-></ins><h- data-h=sym_punc>;</h-> <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
+    <h- data-h=kw>using</h-> <h- data-h=name_type>float128_t</h-> <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>f128</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=kw_type>_Float128</h-></ins><h- data-h=sym_punc>;</h-> <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
   <h- data-h=name_mac>#endif</h->
   <h- data-h=name_mac>#if defined(__STDCPP_BFLOAT16_T__)</h->
-    <h- data-h=kw>using</h-> <h- data-h=name_type>bfloat16_t</h-> <h- data-h=sym_op>=</h-> <h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>0</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>bf16</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-> <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
+    <h- data-h=kw>using</h-> <h- data-h=name_type>bfloat16_t</h-> <h- data-h=sym_op>=</h-> <del><h- data-h=kw>decltype</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-><h- data-h=num_deco>fbf16</h-><h- data-h=sym_par>)</h-></del> <ins><h- data-h=name>_Bfloat16</h-></ins><h- data-h=sym_punc>;</h-> <h- data-h=cmt_dlim>//</h-><f-serif><h- data-h=cmt> see [basic.extended.fp]</h-></f-serif>
   <h- data-h=name_mac>#endif</h->
 <h- data-h=sym_brac>}</h-></code-block>
 </diff-block>

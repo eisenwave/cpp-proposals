@@ -17,7 +17,7 @@
 ){
 \dl{
   \dt{Document number:} \dd{\docnum{D4504R0}}
-  \dt{Date:}            \dd{\tt{2026-11-30}}
+  \dt{Date:}            \dd{\tt{2026-12-13}}
   \dt{Audience:}        \dd{SG22}
   \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
   \dt{Reply-to:}        \dd{Jan Schultke <\mail{janschultke@gmail.com}>}
@@ -30,6 +30,8 @@
 \Babstract{
 The \tcode{std::float\i{N}_t} standard library type aliases
 should be defined as \tcode{\keyword{_Float\i{N}}} keywords.
+\tcode{std::bfloat16_t} should be defined
+as a new \tcode{\keyword{_Bfloat16}} keyword.
 }
 
 \h2(listed=false){Contents}
@@ -81,14 +83,20 @@ is problematic for a number of reasons:
   \li{
     \tcode{std::float\i{N}_t} and \tcode{\keyword{_Float\i{N}}} must have the same
     ISO/IEC 60559 binary32 representation anyway.
-    However, they may differ in padding bits and alignment.
-    Even if they did, C++ users likely expect the ABI to be compatible.
-    One could pass a \tcode{_Float32*} to a function expecting a \tcode{std::float32_t*} then,
-    without a pointless copy.
+    However, they may differ in padding bits and alignment,
+    at least in theory;
+    in practice, C++ users likely expect the ABI to be compatible.
+  }
+  \li{
+    One could pass a \tcode{_Float32*} to a function expecting a \tcode{std::float32_t*}.
+    If a C++ compiler provides a \tcode{_Float32} type as an extension for C compatibility
+    and that type is \em{not} \tcode{std::float32_t},
+    pointers may not be interchangeable and unnecessary copies and allocations
+    may be necessary to exchange data.
   }
   \li{
     If any of these type aliases were distinct from the C type,
-    C++ libraries might need to do extra work
+    C++ libraries may need to do extra work
     to support both \tcode{_Float32} and \tcode{std::float32_t}.
   }
   \li{
@@ -146,13 +154,15 @@ To address the problems described above,
 \ul{
   \li{
     new keywords
-    \tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, and \tcode{_Float128}
+    \tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, \tcode{_Float128}, and
+    \tcode{_Bfloat16}
     are introduced, and
   }
   \li{
     the existing aliases
     \tcode{std::float16_t}, \tcode{std::float32_t},
-    \tcode{std::float64_t}, and \tcode{std::float128_t}
+    \tcode{std::float64_t}, \tcode{std::float128_t}, and
+    \tcode{std::bfloat16_t}
     are defined as those respective keywords.
   }
 }
@@ -178,7 +188,7 @@ Library authors also need not define their own type aliases for language interop
 they can always use \tcode{_Float16} and they don't even need to include \header{stdfloat}.
 
 Overall, there is no compelling technical reason
-to maintain some kind of compatibility guarantee for \tcode{std::float\i{N}_t}
+to maintain some kind of compatibility recommendation for \tcode{std::float\i{N}_t}
 without providing the corresponding keywords.
 One reason may be the poor aesthetics of \tcode{\keyword{_Float\i{N}}},
 but if \ref("P3666R5") were accepted,
@@ -217,17 +227,53 @@ extern "C" std::float32_t f(std::float32_t x) {
 }
 }
 
+\h3{Keyword for \tt{std::bfloat16_t}}
+
+This proposal also has a \tcode{\keyword{_Bfloat16}} keyword,
+which is not available in C, unlike all of the other proposed keywords.
+However, it is likely that C will be extended with some spelling of the
+\ref("https://en.wikipedia.org/wiki/Bfloat16_floating-point_format"){bfloat16 floating-point format}
+in the near future because there is both user demand and hardware support for this type.
+At that point,
+all the issues pointed out in \ref("#why-the-lack-of-keywords-is-bad")
+equally apply to \tcode{std::float16_t}:
+without a spelling that works in both languages,
+everyone needs to invent their own ad-hoc spelling.
+Adding \tcode{\keyword{_Bfloat16}} to C++ proactively solves this issue.
+
+\Bnote{
+GCC and Clang already support a \tcode{\keyword{__bf16}} type,
+but this spelling does not follow the same scheme as \tcode{_Float16},
+so it is unfit for standardization./
+However, \tcode{\keyword{__bf16}} and \tcode{\keyword{_Bfloat16}} could be made into alternative
+spellings of the same type.
+}
+
 \h3{Note on value-preserving conversions}
 
 \tcode{std::float\i{N}_t} types have value-preserving conversions.
 That is, \tcode{std::float32_t} cannot be implicitly converted to \tcode{std::float16_t}.
-At least in theory, the proposal could therefore be a breaking change
+At least in theory, the proposal could be a breaking change
 because it would require the implicit conversion from \tcode{_Float32} to \tcode{_Float16}
 to be invalid.
-In practice, that conversion is already disallowed because
+In practice, that conversion is already disallowed in every C++ compiler.
 libstdc++ defines \tcode{using float32_t = _Float32;}
 and thus \tcode{_Float32} already has these restricted conversions.
-Therefore, there is no breaking change.
+
+These value-preserving conversions also introduce an incompatibility with C,
+but that incompatibility is pre-existing:
+
+\cppblock{
+// OK in both C23 and C++23, assuming 0.0f32 and 0.0f64 are supported:
+auto zero32 = 0.0f32;
+auto zero64 = 0.0f64;
+// ill-formed C++, valid C23:
+zero32 = zero64;
+}
+
+Even without requiring \tcode{std::float32_t = _Float32},
+the fact that \tcode{0.0f32} is of a type with value-preserving conversions
+causes compatibility problems with C.
 
 \h3{Note on feature testing}
 
@@ -294,6 +340,8 @@ and while that concern was valid at the time
 (especially considering C23 was not published yet),
 it has been addressed in the meantime by some implementations doing
 what is being proposed here regardless.
+Furthermore, as explained in \ref("#note-on-value-preserving-conversions"),
+the floating-point literals cause incompatibility no matter what.
 
 \h2{Implementation experience}
 
@@ -306,6 +354,54 @@ However, for libc++,
 contributors have already expressed interest in mirroring the libstdc++ approach,
 and since Clang can use both libstdc++ and libc++,
 it would be highly surprising if the definition of \tcode{std::float\i{N}_t} aliases differed.
+
+See also the table below for an overview:
+
+\style{
+  .center {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+\table(class="center"){
+  \tr{
+    \th{Type}
+    \th{GCC/libstdc++}
+    \th{Clang/libc++}
+    \th{MSVC STL}
+  }
+  \tr{
+    \td{\tcode{std::float16_t}}
+    \td{✅ \tcode{_Float16}}
+    \td{🚧 Not defined, but \tcode{0.0f16} is of type \tcode{_Float16}}
+    \td{❌ No support}
+  }
+  \tr{
+    \td{\tcode{std::float32_t}}
+    \td{✅ \tcode{_Float32}}
+    \td{❌ No support}
+    \td{❌ No support}
+  }
+  \tr{
+    \td{\tcode{std::float64_t}}
+    \td{✅ \tcode{_Float64}}
+    \td{❌ No support}
+    \td{❌ No support}
+  }
+  \tr{
+    \td{\tcode{std::float128_t}}
+    \td{✅ \tcode{_Float128}}
+    \td{❌ No support}
+    \td{❌ No support}
+  }
+  \tr{
+    \td{\tcode{std::bfloat16_t}}
+    \td{✅ \tcode{\keyword{__bf16}}}
+    \td{🚧 Not defined, but \tcode{\keyword{__bf16}} exists}
+    \td{❌ No support}
+  }
+}
 
 For reference, see:
 \ul{
@@ -333,6 +429,7 @@ Add items to the list of keywords in \eelis{tab:lex.key}:
 \ins{\tcode{_Float32}}\br
 \ins{\tcode{_Float64}}\br
 \ins{\tcode{_Float128}}\br
+\ins{\tcode{\keyword{_Bfloat16}}}\br
 \tcode{alignas}\br
 \etc\br
 \tcode{while}
@@ -376,7 +473,7 @@ Change table \eelis{tab:lex.fcon.type} as follows:
   }
   \tr{
     \td{\tcode{bf16} or \tcode{BF16}}
-    \td{\tcode{std::bfloat16_t}}
+    \td{\del{\tcode{std::bfloat16_t}} \ins{\tcode{\tcode{_Bfloat16}}}}
   }
 }
 }
@@ -412,6 +509,23 @@ Change \eelis{basic.extended.fp#4} as follows:
 
 \change_basic_extended_fp{128}
 
+Change \eelis{basic.extended.fp#5} as follows:
+
+\Bdiff{
+If the implementation supports an extended floating-point type with the properties,
+as specified by ISO/IEC 60559, of
+radix (\math{\mi{b}}) of 2,
+storage width in bits (\math{\mi{k}}) of 16,
+precision in bits (\math{\mi{p}}) of 8,
+maximum exponent (\math{\mi{emax}}) of 127, and
+exponent field width in bits (\math{\mi{w}}) of 8,
+then \ins{\tcode{_Bfloat16} names such a type,}
+the type alias \tcode{std::float16_t} is declared in the header \header{stdfloat}
+and names \del{such a type} \ins{\tcode{_Bfloat16}},
+the macro \tcode{__STDCPP_BFLOAT16_T__} is defined, and
+the floating-point literal suffixes \tcode{bf16} and \tcode{BF16} are supported.
+}
+
 Delete \eelis{basic.extended.fp#7}:
 
 \Bdel{
@@ -442,6 +556,7 @@ The simple type specifiers are
   \dd{\ins{\tcode{_Float32}}}
   \dd{\ins{\tcode{_Float64}}}
   \dd{\ins{\tcode{_Float128}}}
+  \dd{\ins{\tcode{\keyword{_Bfloat16}}}}
   \dd{\tcode{void}}
 
   \dt{\etc}
@@ -536,6 +651,10 @@ Change table \eelis{tab:dcl.type.simple} as follows:
       \td{\ins{\tcode{_Float128}}}
       \td{\ins{\q{\tcode{_Float128}}}}
     }
+    \tr{
+      \td{\ins{\tcode{\keyword{_Bfloat16}}}}
+      \td{\ins{\q{\tcode{\keyword{_Bfloat16}}}}}
+    }
     \dcl_type_simple_row("void", "void")
   }
 }
@@ -545,7 +664,8 @@ append a new paragraph:
 
 \Bins{
 A \grammarterm{simple-type-specifier} shall not be one of
-\tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, or \tcode{_Float128}
+\tcode{_Float16}, \tcode{_Float32}, \tcode{_Float64}, \tcode{_Float128}, or
+\tcode{\keyword{_Bfloat16}}
 if the respective type is not provided by the implementation\iref{basic.extended.fp}.
 }
 
@@ -557,19 +677,19 @@ Change the synopsis in \eelis{stdfloat.syn} as follows:
 \itemdecl{
 namespace std {
   #if defined(__STDCPP_FLOAT16_T__)
-    using float16_t  = \del{decltype(0.0f16)} \ins{_Float16};  //\serif{ see [basic.extended.fp]}
+    using float16_t  = \del{decltype(1.0f16)} \ins{_Float16};  //\serif{ see [basic.extended.fp]}
   #endif
   #if defined(__STDCPP_FLOAT32_T__)
-    using float32_t  = \del{decltype(0.0f32)} \ins{_Float32};  //\serif{ see [basic.extended.fp]}
+    using float32_t  = \del{decltype(1.0f32)} \ins{_Float32};  //\serif{ see [basic.extended.fp]}
   #endif
   #if defined(__STDCPP_FLOAT64_T__)
-    using float64_t  = \del{decltype(0.0f64)} \ins{_Float64};  //\serif{ see [basic.extended.fp]}
+    using float64_t  = \del{decltype(1.0f64)} \ins{_Float64};  //\serif{ see [basic.extended.fp]}
   #endif
   #if defined(__STDCPP_FLOAT128_T__)
-    using float128_t = \del{decltype(0.0f128)} \ins{_Float128}; //\serif{ see [basic.extended.fp]}
+    using float128_t = \del{decltype(1.0f128)} \ins{_Float128}; //\serif{ see [basic.extended.fp]}
   #endif
   #if defined(__STDCPP_BFLOAT16_T__)
-    using bfloat16_t = decltype(0.0bf16); //\serif{ see [basic.extended.fp]}
+    using bfloat16_t = \del{decltype(1.0fbf16)} \ins{_Bfloat16}; //\serif{ see [basic.extended.fp]}
   #endif
 }
 }
