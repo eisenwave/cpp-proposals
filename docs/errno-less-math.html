@@ -1585,8 +1585,8 @@ if (theme !== null) {
   <dt>Project:</dt>         <dd>ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21</dd>
   <dt>Reply-to:</dt>        <dd>Jan Schultke &lt;<a href=mailto:janschultke@gmail.com class=sans>janschultke@gmail.com</a>&gt;<br/>
                             Matt Borland &lt;<a href=mailto:matt@mattborland.com class=sans>matt@mattborland.com</a>&gt;</dd>
-  <dt>GitHub Issue:</dt>    <dd><a href=https://wg21.link/P3688/github class=sans>wg21.link/P3688/github</a></dd>
-  <dt>Source:</dt>          <dd><a href=https://github.com/eisenwave/cpp-proposals/blob/main/src/template-9.cow class=sans>github.com/eisenwave/cpp-proposals/blob/main/src/template-9.cow</a></dd>
+  <dt>GitHub Issue:</dt>    <dd><a href=https://wg21.link/P4447/github class=sans>wg21.link/P4447/github</a></dd>
+  <dt>Source:</dt>          <dd><a href=https://github.com/eisenwave/cpp-proposals/blob/main/src/errno-less-math.cow class=sans>github.com/eisenwave/cpp-proposals/blob/main/src/errno-less-math.cow</a></dd>
 </dl>
 <hr/>
 </div>
@@ -1646,7 +1646,7 @@ but it is shockingly resilient against efforts to remove it.
 <p>With modern language design and hardware capabilities in mind,
 <code><h- data-h=name>errno</h-></code> is obsolete and harmful to performance.
 <code><h- data-h=name>errno</h-></code> is legacy baggage inherited from Unix in the 1970s
-that ended up standardized in C89.
+and was standardized in C89.
 However, even at that time, <code><h- data-h=name>errno</h-></code> was widely understood to be a mistake.
 In 1990, the WG14 convener P.J. Plauger wrote the following in <a href="https://jacobfilipp%2ecom/DrDobbs/articles/CUJ/1990/9012/plauger/plauger%2ehtm">[Plauger1990]</a>:
 </p>
@@ -1663,13 +1663,13 @@ Yet it endures.
 
 <h3 id=performance-problem><a class=para href=#performance-problem></a>1.1. Performance problem</h3>
 
-<p>The runtime checks and write to <code><h- data-h=name>errno</h-></code>
+<p>Runtime checks and writes to <code><h- data-h=name>errno</h-></code>
 can worsen the performance of mathematical operations
 and disable several optimizations because mathematical functions are not pure.
 <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrt</h-></code> is an extreme example
 because the entire operation can be performed within a few CPU cycles
-(approx. 20 cycles latency, 6 cycles throughput)
-and using a single CPU instruction:
+(approximately 20 cycles of latency and 6 cycles of throughput)
+using a single CPU instruction:
 </p>
 <style>
   .center {
@@ -1815,7 +1815,7 @@ and <code><h- data-h=name_inst>call</h-> <h- data-h=name_labl>sqrt</h-></code> i
 While this optimization is not performed by compilers in practice,
 it is theoretically possible to transform <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>ldexp</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_punc>,</h-> <h- data-h=num>3</h-><h- data-h=sym_par>)</h-></code> into <code><h- data-h=name>x</h-> <h- data-h=sym_op>*</h-> <h- data-h=num>8</h-></code>
 (and other calls to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>ldexp</h-></code> with constant exponents)
-because both expressions are an equivalent multiplication by <math display=inline><msup><mn>2</mn><mn>3</mn></msup></math>;
+because both expressions are equivalent to multiplication by <math display=inline><msup><mn>2</mn><mn>3</mn></msup></math>;
 the only difference is that <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>ldexp</h-></code>
 sets <code><h- data-h=name>errno</h-></code> to <code><h- data-h=name>ERANGE</h-></code> on overflow.
 </p>
@@ -1823,8 +1823,18 @@ sets <code><h- data-h=name>errno</h-></code> to <code><h- data-h=name>ERANGE</h-
 because it turns several calls to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>ldexp</h-></code> into a single vector multiplication.
 </p></example-block>
 
+<example-block><p><intro-></intro-> 
+Several patterns involving <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>pow</h-></code> cannot be optimized
+because operations such as multiplication or division do not set <code><h- data-h=name>errno</h-></code>,
+even when they are otherwise equivalent to the corresponding <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>pow</h-></code> call:
+</p><ul>
+  <li><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>pow</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_punc>,</h-> <h- data-h=num>2</h-><h- data-h=sym_par>)</h-></code> cannot be simplified to <code><h- data-h=name>x</h-> <h- data-h=sym_op>*</h-> <h- data-h=name>x</h-></code></li>
+  <li><code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>pow</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_punc>,</h-> <h- data-h=sym_op>-</h-><h- data-h=num>1</h-><h- data-h=sym_par>)</h-></code> cannot be simplified to <code><h- data-h=num>1</h-><h- data-h=num_dlim>.</h-><h- data-h=num>0</h-> <h- data-h=sym_op>/</h-> <h- data-h=name>x</h-></code></li>
+</ul>
+</example-block>
+
 <p>However, crucially, <a href=https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html#index-fno-math-errno><tt->-fno-math-errno</tt-></a> is a non-conforming and non-portable optimization,
-as described in the GCC docs:
+as described in the GCC documentation:
 </p>
 <blockquote>
 <p><b><tt->-fno-math-errno</tt-></b>
@@ -1868,7 +1878,7 @@ In reality, any high-quality SIMD library is going to need <code><h- data-h=name
 of math functions.
 The whole point of <code><h- data-h=str>&lt;simd&gt;</h-></code> is to provide high-performance vectorized operations,
 which is antithetical to the overhead of setting <code><h- data-h=name>errno</h-></code>.
-If a C++ implementation provides such function,
+If a C++ implementation provides such a function,
 an <code><h- data-h=name>errno</h-></code>-less <code><h- data-h=str>&lt;cmath&gt;</h-></code> can be implemented in terms of <code><h- data-h=str>&lt;simd&gt;</h-></code>.
 </p>
 <example-block><p><intro-></intro-> 
@@ -1897,7 +1907,7 @@ regarding the use of math functions in constant expressions:
   <li>
     Disallow <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrt</h-><h- data-h=sym_par>(</h-><h- data-h=sym_op>-</h-><h- data-h=num>1</h-><h- data-h=sym_par>)</h-></code> during constant evaluation.
     This is the status quo,
-    and prohibits many uses of math functions.
+    and it prohibits many uses of math functions.
     For example, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>ldexp</h-><h- data-h=sym_par>(</h-><h- data-h=num>1</h-><h- data-h=sym_punc>,</h-> <h- data-h=name>x</h-><h- data-h=sym_par>)</h-></code> cannot be used
     to check whether <math display=inline><msup><mn>2</mn><mi>x</mi></msup></math> is representable as <code><h- data-h=kw_type>double</h-></code>
     (e.g. inside <code><h- data-h=kw_ctrl>if</h-> <h- data-h=kw>constexpr</h-></code>)
@@ -1925,7 +1935,7 @@ but that is arguably an improvement over the current situation.
 <p>To address the problems described above,
 we propose an <q>errno-less mode</q> for math functions.
 This essentially requires the compiler and standard library to provide a flag
-which deactivates writes to <code><h- data-h=name>errno</h-></code> for math functions.
+that disables writes to <code><h- data-h=name>errno</h-></code> by math functions.
 </p>
 <p>One major problem with this idea is that on platforms where writing to <code><h- data-h=name>errno</h-></code> is enabled,
 the implementation needs to provide a second copy of <tt->libc</tt-> or at least <tt->libm</tt->
@@ -1964,11 +1974,11 @@ with <tt->libc</tt-> functions delegated to the
 <a href=https://wasi.dev/>WASI (WebAssembly System Interface)</a>.
 </p>
 <p>Furthermore, we don't propose an <q>exception-less mode</q>
-in addition to a a <code><h- data-h=name>errno</h-></code>-less mode because
+in addition to an <code><h- data-h=name>errno</h-></code>-less mode because
 </p><ul>
   <li>
-    this means that on implementations that already don't write to <code><h- data-h=name>errno</h-></code>,
-    they certainly need only one math library,
+    implementations that already do not write to <code><h- data-h=name>errno</h-></code>
+    need only one math library,
   </li>
   <li>
     the entirety of the floating-point environment is already an optional feature, and
@@ -1982,8 +1992,8 @@ in addition to a a <code><h- data-h=name>errno</h-></code>-less mode because
 <h3 id=error-handling-without-errno><a class=para href=#error-handling-without-errno></a>2.3. Error handling without <code><h- data-h=name>errno</h-></code></h3>
 
 <p>When <code><h- data-h=name>errno</h-></code> is removed and support for floating-point exceptions isn't mandated either,
-there is no more <q>side channel</q> for error reporting anymore.
-The only possible way to detect errors is by checking the result of expressions then.
+there is no longer a <q>side channel</q> for error reporting.
+The only way to detect errors is then to check the results of expressions.
 </p>
 <p>This is fine for a number of reasons:
 </p><ul>
@@ -1991,11 +2001,11 @@ The only possible way to detect errors is by checking the result of expressions 
     Overflow, pole errors (division by zero), and domain errors
     can be detected by checking whether the result is NaN or infinity.
     Since most operations silently propagate NaN or infinity,
-    this doesn't need to happen after each operation, typically.
+    typically, this need not happen after each operation.
   </li>
   <li>
     Underflow (<code><h- data-h=name>FE_UNDERFLOW</h-></code>) cannot be detected by checking the result,
-    but it was never reliably detectable using other means anyway;
+    but it was never reliably detectable by other means anyway;
     support for underflow exceptions and for setting <code><h- data-h=name>errno</h-></code> on underflow is optional in C.
   </li>
   <li>
@@ -2008,7 +2018,7 @@ The only possible way to detect errors is by checking the result of expressions 
     Targets like WASM/emscripten support only this model,
     and there are many programming languages (e.g. Java, JavaScript, Python)
     which have neither an <code><h- data-h=name>errno</h-></code>-like construct nor floating-point exceptions.
-    This model does heavily rely on having NaN and infinity values
+    This model relies heavily on having NaN and infinity values
     (which not every floating-point format has),
     but given that ISO/IEC 60559 types have become the norm,
     having those error values has become the rule rather than an exception.
@@ -2059,7 +2069,7 @@ However, there are key factors that make standardization necessary:
 <h2 id=implementation-experience><a class=para href=#implementation-experience></a>3. Implementation experience</h2>
 
 <p>Providing an <tt->errno</tt->-less mode
-requires little to no changes to the source code of existing math libraries,
+requires few, if any, changes to the source code of existing math libraries,
 since they are often configurable already.
 Math libraries fall into three categories:
 </p><ul>
@@ -2093,8 +2103,8 @@ LLVM's <tt->libc</tt-> has the following helper function in
 <h- data-h=sym_brac>}</h-></code-block>
 </example-block>
 
-<p>In essence, our paper requires no or only trivial code changes.
-The difficult part is deciding on what <q>secondary math library</q> to ship
+<p>In essence, our paper requires no code changes or only trivial ones.
+The difficult part is deciding which <q>secondary math library</q> to ship
 and whether to integrate it into the C++ runtime library.
 </p>
 <h2 id=wording><a class=para href=#wording></a>4. Wording</h2>
@@ -2118,7 +2128,7 @@ insert a new paragraph:
 </p>
 <ins-block>
 <p>The meaning of the macro <code><h- data-h=name>math_errhandling</h-></code> is the same
-as of that in the C standard library header <code><h- data-h=str>&lt;math.h&gt;</h-></code>,
+as that of the corresponding macro in the C standard library header <code><h- data-h=str>&lt;math.h&gt;</h-></code>,
 except that</p><ul>
   <li>
     <code><h- data-h=name>math_errhandling</h-></code> may equal <code><h- data-h=num>0</h-></code>
@@ -2132,10 +2142,10 @@ except that</p><ul>
 </ins-block>
 
 <note-block class=edit><p><intro-></intro-> 
-The first bullet fixes the issue that hosted implementations
-are required to use <code><h- data-h=name>MATH_ERRNO</h-></code> or <code><h- data-h=name>MATH_ERREXCEPT</h-></code>.
+The first bullet addresses the requirement that hosted implementations
+use <code><h- data-h=name>MATH_ERRNO</h-></code> or <code><h- data-h=name>MATH_ERREXCEPT</h-></code>.
 </p>
-<p>The second bullet fixes the issue that
+<p>The second bullet addresses the fact that
 even if <code><h- data-h=name>math_errhandling</h-> <h- data-h=sym_op>&amp;</h-> <h- data-h=name>MATH_ERRNO</h-></code> equals <code><h- data-h=num>0</h-></code>,
 <code><h- data-h=name>errno</h-></code> can be accessed.
 It becomes unspecified and the user cannot rely on it happening,

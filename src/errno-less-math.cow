@@ -11,8 +11,8 @@
   \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
   \dt{Reply-to:}        \dd{Jan Schultke <\mail{janschultke@gmail.com}>\br
                             Matt Borland <\mail{matt@mattborland.com}>}
-  \dt{GitHub Issue:}    \dd{\ref("https://wg21.link/P3688/github")}
-  \dt{Source:}          \dd{\ref("https://github.com/eisenwave/cpp-proposals/blob/main/src/template-9.cow")}
+  \dt{GitHub Issue:}    \dd{\ref("https://wg21.link/P4447/github")}
+  \dt{Source:}          \dd{\ref("https://github.com/eisenwave/cpp-proposals/blob/main/src/errno-less-math.cow")}
 }
 \hr
 }
@@ -40,7 +40,7 @@ but it is shockingly resilient against efforts to remove it.
 With modern language design and hardware capabilities in mind,
 \tcode{errno} is obsolete and harmful to performance.
 \tcode{errno} is legacy baggage inherited from Unix in the 1970s
-that ended up standardized in C89.
+and was standardized in C89.
 However, even at that time, \tcode{errno} was widely understood to be a mistake.
 In 1990, the WG14 convener P.J. Plauger wrote the following in \ref("Plauger1990"):
 
@@ -57,13 +57,13 @@ Yet it endures.
 
 \h3{Performance problem}
 
-The runtime checks and write to \tcode{errno}
+Runtime checks and writes to \tcode{errno}
 can worsen the performance of mathematical operations
 and disable several optimizations because mathematical functions are not pure.
 \tcode{std::sqrt} is an extreme example
 because the entire operation can be performed within a few CPU cycles
-(approx. 20 cycles latency, 6 cycles throughput)
-and using a single CPU instruction:
+(approximately 20 cycles of latency and 6 cycles of throughput)
+using a single CPU instruction:
 
 \style{
   .center {
@@ -219,7 +219,7 @@ and \code("asm"){call sqrt} is only a fallback solution.
 While this optimization is not performed by compilers in practice,
 it is theoretically possible to transform \tcode{std::ldexp(x, 3)} into \tcode{x * 8}
 (and other calls to \tcode{std::ldexp} with constant exponents)
-because both expressions are an equivalent multiplication by \math{\msup{\mn{2}\mn{3}}};
+because both expressions are equivalent to multiplication by \math{\msup{\mn{2}\mn{3}}};
 the only difference is that \tcode{std::ldexp}
 sets \tcode{errno} to \tcode{ERANGE} on overflow.
 
@@ -227,8 +227,18 @@ Such an optimization could have dramatic benefits in the vectorized case
 because it turns several calls to \tcode{std::ldexp} into a single vector multiplication.
 }
 
+\Bex{
+Several patterns involving \tcode{std::pow} cannot be optimized
+because operations such as multiplication or division do not set \tcode{errno},
+even when they are otherwise equivalent to the corresponding \tcode{std::pow} call:
+\ul{
+  \li{\tcode{std::pow(x, 2)} cannot be simplified to \tcode{x * x}}
+  \li{\tcode{std::pow(x, -1)} cannot be simplified to \tcode{1.0 / x}}
+}
+}
+
 However, crucially, \fno_math_errno is a non-conforming and non-portable optimization,
-as described in the GCC docs:
+as described in the GCC documentation:
 
 \Bquote{
 \b{\tt{-fno-math-errno}}
@@ -272,7 +282,7 @@ In reality, any high-quality SIMD library is going to need \tcode{errno}-less va
 of math functions.
 The whole point of \header{simd} is to provide high-performance vectorized operations,
 which is antithetical to the overhead of setting \tcode{errno}.
-If a C++ implementation provides such function,
+If a C++ implementation provides such a function,
 an \tcode{errno}-less \header{cmath} can be implemented in terms of \header{simd}.
 
 \Bex{
@@ -303,7 +313,7 @@ regarding the use of math functions in constant expressions:
   \li{
     Disallow \tcode{std::sqrt(-1)} during constant evaluation.
     This is the status quo,
-    and prohibits many uses of math functions.
+    and it prohibits many uses of math functions.
     For example, \tcode{std::ldexp(1, x)} cannot be used
     to check whether \math{\msup{\mn{2}\mi{x}}} is representable as \tcode{double}
     (e.g. inside \tcode{if constexpr})
@@ -331,7 +341,7 @@ but that is arguably an improvement over the current situation.
 To address the problems described above,
 we propose an \q{errno-less mode} for math functions.
 This essentially requires the compiler and standard library to provide a flag
-which deactivates writes to \tcode{errno} for math functions.
+that disables writes to \tcode{errno} by math functions.
 
 One major problem with this idea is that on platforms where writing to \tcode{errno} is enabled,
 the implementation needs to provide a second copy of \tt{libc} or at least \tt{libm}
@@ -370,11 +380,11 @@ with \tt{libc} functions delegated to the
 \ref("https://wasi.dev/"){WASI (WebAssembly System Interface)}.
 
 Furthermore, we don't propose an \q{exception-less mode}
-in addition to a a \tcode{errno}-less mode because
+in addition to an \tcode{errno}-less mode because
 \ul{
   \li{
-    this means that on implementations that already don't write to \tcode{errno},
-    they certainly need only one math library,
+    implementations that already do not write to \tcode{errno}
+    need only one math library,
   }
   \li{
     the entirety of the floating-point environment is already an optional feature, and
@@ -388,8 +398,8 @@ in addition to a a \tcode{errno}-less mode because
 \h3{Error handling without \tcode{errno}}
 
 When \tcode{errno} is removed and support for floating-point exceptions isn't mandated either,
-there is no more \q{side channel} for error reporting anymore.
-The only possible way to detect errors is by checking the result of expressions then.
+there is no longer a \q{side channel} for error reporting.
+The only way to detect errors is then to check the results of expressions.
 
 This is fine for a number of reasons:
 \ul{
@@ -397,11 +407,11 @@ This is fine for a number of reasons:
     Overflow, pole errors (division by zero), and domain errors
     can be detected by checking whether the result is NaN or infinity.
     Since most operations silently propagate NaN or infinity,
-    this doesn't need to happen after each operation, typically.
+    typically, this need not happen after each operation.
   }
   \li{
     Underflow (\tcode{FE_UNDERFLOW}) cannot be detected by checking the result,
-    but it was never reliably detectable using other means anyway;
+    but it was never reliably detectable by other means anyway;
     support for underflow exceptions and for setting \tcode{errno} on underflow is optional in C.
   }
   \li{
@@ -414,7 +424,7 @@ This is fine for a number of reasons:
     Targets like WASM/emscripten support only this model,
     and there are many programming languages (e.g. Java, JavaScript, Python)
     which have neither an \tcode{errno}-like construct nor floating-point exceptions.
-    This model does heavily rely on having NaN and infinity values
+    This model relies heavily on having NaN and infinity values
     (which not every floating-point format has),
     but given that ISO/IEC 60559 types have become the norm,
     having those error values has become the rule rather than an exception.
@@ -465,7 +475,7 @@ However, there are key factors that make standardization necessary:
 \h2{Implementation experience}
 
 Providing an \tt{errno}-less mode
-requires little to no changes to the source code of existing math libraries,
+requires few, if any, changes to the source code of existing math libraries,
 since they are often configurable already.
 Math libraries fall into three categories:
 \ul{
@@ -501,8 +511,8 @@ set_errno_if_required([[maybe_unused]] int err) {
 }
 }
 
-In essence, our paper requires no or only trivial code changes.
-The difficult part is deciding on what \q{secondary math library} to ship
+In essence, our paper requires no code changes or only trivial ones.
+The difficult part is deciding which \q{secondary math library} to ship
 and whether to integrate it into the C++ runtime library.
 
 \h2{Wording}
@@ -526,7 +536,7 @@ Append a new paragraph to \eelis{cmath.syn}:
 
 \Bins{
 The meaning of the macro \tcode{math_errhandling} is the same
-as of that in the C standard library header \header{math.h},
+as that of the corresponding macro in the C standard library header \header{math.h},
 except that\ul{
   \li{
     \tcode{math_errhandling} may equal \tcode{0}
@@ -540,10 +550,10 @@ except that\ul{
 }
 
 \editnote{
-The first bullet fixes the issue that hosted implementations
-are required to use \tcode{MATH_ERRNO} or \tcode{MATH_ERREXCEPT}.
+The first bullet addresses the requirement that hosted implementations
+use \tcode{MATH_ERRNO} or \tcode{MATH_ERREXCEPT}.
 
-The second bullet fixes the issue that
+The second bullet addresses the fact that
 even if \tcode{math_errhandling & MATH_ERRNO} equals \tcode{0},
 \tcode{errno} can be accessed.
 It becomes unspecified and the user cannot rely on it happening,
