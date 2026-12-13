@@ -4,8 +4,8 @@
 \wg21_head(title={Rebasing \tt{<cmath>} on C23}){
 \dl{
   \dt{Document number:} \dd{\docnum{D3935R4}}
-  \dt{Date:}            \dd{\tt{2026-11-20}}
-  \dt{Audience:}        \dd{LEWG}
+  \dt{Date:}            \dd{\tt{2026-12-13}}
+  \dt{Audience:}        \dd{LWG}
   \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
   \dt{Reply-to:}        \dd{Jan Schultke <\mail{janschultke@gmail.com}>}
   \dt{GitHub Issue:}    \dd{\ref("https://wg21.link/P3935/github")}
@@ -31,10 +31,15 @@ There are many useful C23 \header{math.h} features that should be provided in C+
 \ul{
   \li{
     Removed dedicated prefixed and suffixed functions and macros for \tcode{float\placeholder{N}_t}
-    (\tcode{f32sqrt}, \tcode{sqrtf32}, etc.)
+    (\tcode{f32sqrt}, \tcode{sqrtf32}, etc.);
+    see \ref("#no-suffixed-declarations-for-floatn_t")
   }
   \li{
     Removed any changes (including feature-test bump) to mathematical special functions
+  }
+  \li{
+    Removed the narrow rounding functions entirely;
+    see \ref("#no-narrow-rounding-functions")
   }
 }
 
@@ -68,7 +73,7 @@ There are many useful C23 \header{math.h} features that should be provided in C+
   }
   \li{
     Removed the \q{fully generic} narrow rounding function templates;
-    see also \ref("#narrow-rounding-functions")
+    see also \ref("#no-narrow-rounding-functions")
   }
   \li{
     Removed core language changes that define \q{canonical representation}
@@ -611,48 +616,54 @@ no SIMD overloads are proposed because
   }
 }
 
-\h4{Narrow rounding functions}
+\h4{No narrow rounding functions}
 
-The narrow rounding functions (such as \tcode{fadd})
-are the most complex part of this proposal,
-and they are somewhat unergonomic;
-even the \header{tgmath.h} versions require the user to specify the return type
-as a prefix (\tt{f}, \tt{d}, \tt{f32}, …) as part of the function name.
-This makes it difficult to write generic code.
+The C23 \header{math.h} header also provides narrow rounding functions
+such as \tcode{std::faddl}, \tcode{std::f32sqrtf64}, etc.
+that provide the six core ISO/IEC 605559 operations
+(addition, subtraction, multiplication, division, squareRoot, fusedMultiplyAdd)
+with an arbitrary destination type.
+
+These are not proposed due to wording complications and
+because it is tricky to align the C++ behavior with the C23 behavior.
+
+\Bex{
+\tcode{dsqrt} in \header{tgmath.h} computes a square root
+and yields a \tcode{double}, rounding only once.
+By contrast, \tcode{(double) sqrtl(x)} rounds twice,
+which may not yield the same result.
+
+Previous versions of this paper attempted to model this as a function
+\cppblock{
+double dsqrt(long double x);
+}
+but the \header{tgmath.h} version has undefined behavior if the argument is of a type
+whose representable values are not a strict subset
+of the values representable by \tcode{long double}.
+Consequently, if \tcode{long double} is 64-bit or 80-bit,
+calling \tcode{dsqrt(x)} where \tcode{x} is \tcode{std::float128_t} or \tcode{_Float128}
+has undefined behavior in C,
+but would have well-defined (lossy) behavior in C++.
+}
+
+These complications presented a significant challenge during LWG discussion,
+so with LEWG's consent,
+it was decided to drop the narrow rounding functions from the paper.
 
 \Bnote{
-To solve this,
-R1 of the paper proposed additional function templates such as:
+The narrow rounding functions largely exist for academic reasons.
+The ISO/IEC 60559 standard mandates that for the six arithmetic operations
+specified in §5.4.1,
+any destination type must be supported.
+If the destination type is the same as the operand types or is wider,
+this is very easy to implement.
 
-\cppblock{
-template<class T, class F1, class F2>
-  constexpr T fadd(F1 x, F2 y);
-}
-
-However, this would create a strange overload set with the existing \tcode{fadd} functions
-(where the \tcode{f} prefix indicates \tcode{float}).
-Notably, the integer overloads of \header{cmath} functions
-are typically implemented function templates,
-and we don't really want to create an overload set with those.
-
-There is also no other obvious name we could use.
-We may not want to create overload sets with \tcode{std::fma}, \tcode{std::sqrt},
-and \tcode{std::div},
-and use up some extremely valuable names like \tcode{std::add}.
-}
-
-Anyway, we provide only the functionality that is necessary for C compatibility,
-which is
-\ul{
-  \li{
-    concrete functions like \tcode{std::faddl}, \tcode{std::f32sqrtf64}, etc., and
-  }
-  \li{
-    overloaded functions like \tcode{std::fadd}
-    which are meant to emulate the behavior of the \header{tgmath.h} macro
-    by selecting between the \tcode{long double}→\tcode{float} and \tcode{double}→\tcode{float}
-    overloads.
-  }
+For narrower destination types,
+there is typically no hardware support and emulation comes at great cost.
+There is little to no user demand for such operations,
+in part because most applications rarely change the precision during computation.
+A developer typically decides on a single type (e.g. \tcode{float})
+throughout the computation.
 }
 
 \h4{Canonical floating-point representations and canonicalization}
@@ -781,31 +792,23 @@ FP_FAST_FFMAL
 FP_FAST_DFMAL
 }
 
-\h3{New declarations for \tcode{float\placeholder{N}_t}}
+\h3{No suffixed declarations for \tcode{float\placeholder{N}_t}}
 
 C23 also provides suffixed versions of all the common mathematical
 functions with the \tcode{f\placeholder{N}} suffix and
-\tcode{float\placeholder{N}_t} parameters.
-While these are not particularly useful considering that the user can (and probably should)
-call the overloaded functions,
-the current design direction is for C++ to inherit suffixed functions;
-we already do so for \tcode{sqrtf} and \tcode{sqrtl}.
-It would make porting C code to C++ and vice versa needlessly difficult
-if the suffixed functions only existed in one standard,
-for seemingly no technical reason.
+\tcode{\keyword{_Float\placeholder{N}}} parameters.
+These suffixes were included in previous revision of the paper,
+but are no longer proposed.
+This is because there is the unresolved issue that \tcode{std::float32_t}
+may not be the same type as \tcode{_Float32},
+which makes it problematic to define \tcode{std::sqrtf32(std::float32_t)} in C++.
+After all, the ABI may not be the same as that of \tcode{_Float32},
+so the underlying libc function may not be callable directly.
+This issue is now being addressed in \ref("P4504R0").
 
-\Bnote{
-In the case of the narrow rounding functions,
-C23 also has
-\ul{
-  \li{prefixed generic functions such as \tcode{f32add}, and}
-  \li{prefixed concrete functions such as \tcode{f32addf64},}
-}
-as explained above.
-}
-
-The pattern of always providing the suffixed versions is only broken by
-\tcode{fminimum}, \tcode{fminimum_num}, \tcode{fmaximum}, and \tcode{fmaximum_num}.
+However, for consistency,
+\tcode{fminimum}, \tcode{fminimum_num}, \tcode{fmaximum}, and \tcode{fmaximum_num}
+receive \tcode{f} and \tcode{l} suffixes for \tcode{float} and \tcode{long double}.
 These functions were added to C++26 by \ref("P3008R6"),
 mostly to specify the behavior of atomic floating-point minimum/maximum
 in terms of the C23 functions.
@@ -1429,6 +1432,13 @@ and pointing out asymmetries with the behavior of \header{tgmath.h} macros.
   author = "Gonzalo Brito Gadeschi, David Sankel",
   link = "https://wg21.link/p3008r6",
   long_link = "https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3008r6.html",
+)\
+\bib(
+  id = "P4504R0",
+  title = "Using floatN_t = _FloatN;",
+  date = "2026-12-13",
+  author = "Jan Schultke",
+  link = "https://isocpp.org/files/papers/P4504R0.html",
 )\
 
 \make_bib

@@ -1580,8 +1580,8 @@ if (theme !== null) {
 
 <dl>
   <dt>Document number:</dt> <dd><a href=https://wg21.link/D3935R4>D3935R4</a></dd>
-  <dt>Date:</dt>            <dd><tt->2026-11-20</tt-></dd>
-  <dt>Audience:</dt>        <dd>LEWG</dd>
+  <dt>Date:</dt>            <dd><tt->2026-12-13</tt-></dd>
+  <dt>Audience:</dt>        <dd>LWG</dd>
   <dt>Project:</dt>         <dd>ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21</dd>
   <dt>Reply-to:</dt>        <dd>Jan Schultke &lt;<a href=mailto:janschultke@gmail.com class=sans>janschultke@gmail.com</a>&gt;</dd>
   <dt>GitHub Issue:</dt>    <dd><a href=https://wg21.link/P3935/github class=sans>wg21.link/P3935/github</a></dd>
@@ -1617,7 +1617,7 @@ There are many useful C23 <code><h- data-h=str>&lt;math.h&gt;</h-></code> featur
 <div class=toc-num data-level=4>3.1.1</div>
 <a href=#no-simd-support><h4>No SIMD support</h4></a>
 <div class=toc-num data-level=4>3.1.2</div>
-<a href=#narrow-rounding-functions><h4>Narrow rounding functions</h4></a>
+<a href=#no-narrow-rounding-functions><h4>No narrow rounding functions</h4></a>
 <div class=toc-num data-level=4>3.1.3</div>
 <a href=#canonical-floating-point-representations-and-canonicalization><h4>Canonical floating-point representations and canonicalization</h4></a>
 <div class=toc-num data-level=4>3.1.4</div>
@@ -1627,7 +1627,7 @@ There are many useful C23 <code><h- data-h=str>&lt;math.h&gt;</h-></code> featur
 <div class=toc-num data-level=3>3.3</div>
 <a href=#new-macros><h3>New macros</h3></a>
 <div class=toc-num data-level=3>3.4</div>
-<a href=#new-declarations-for-floatn_t><h3>New declarations for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code></h3></a>
+<a href=#no-suffixed-declarations-for-floatn_t><h3>No suffixed declarations for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code></h3></a>
 <div class=toc-num data-level=3>3.5</div>
 <a href=#feature-testing><h3>Feature testing</h3></a>
 <div class=toc-num data-level=2>4</div>
@@ -1651,10 +1651,15 @@ There are many useful C23 <code><h- data-h=str>&lt;math.h&gt;</h-></code> featur
 <ul>
   <li>
     Removed dedicated prefixed and suffixed functions and macros for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code>
-    (<code><h- data-h=name>f32sqrt</h-></code>, <code><h- data-h=name>sqrtf32</h-></code>, etc.)
+    (<code><h- data-h=name>f32sqrt</h-></code>, <code><h- data-h=name>sqrtf32</h-></code>, etc.);
+    see <a href=#no-suffixed-declarations-for-floatn_t>§3.4. No suffixed declarations for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code></a>
   </li>
   <li>
     Removed any changes (including feature-test bump) to mathematical special functions
+  </li>
+  <li>
+    Removed the narrow rounding functions entirely;
+    see <a href=#no-narrow-rounding-functions>§3.1.2. No narrow rounding functions</a>
   </li>
 </ul>
 
@@ -1688,7 +1693,7 @@ There are many useful C23 <code><h- data-h=str>&lt;math.h&gt;</h-></code> featur
   </li>
   <li>
     Removed the <q>fully generic</q> narrow rounding function templates;
-    see also <a href=#narrow-rounding-functions>§3.1.2. Narrow rounding functions</a>
+    see also <a href=#no-narrow-rounding-functions>§3.1.2. No narrow rounding functions</a>
   </li>
   <li>
     Removed core language changes that define <q>canonical representation</q>
@@ -2231,47 +2236,53 @@ no SIMD overloads are proposed because
   </li>
 </ul>
 
-<h4 id=narrow-rounding-functions><a class=para href=#narrow-rounding-functions></a>3.1.2. Narrow rounding functions</h4>
+<h4 id=no-narrow-rounding-functions><a class=para href=#no-narrow-rounding-functions></a>3.1.2. No narrow rounding functions</h4>
 
-<p>The narrow rounding functions (such as <code><h- data-h=name>fadd</h-></code>)
-are the most complex part of this proposal,
-and they are somewhat unergonomic;
-even the <code><h- data-h=str>&lt;tgmath.h&gt;</h-></code> versions require the user to specify the return type
-as a prefix (<tt->f</tt->, <tt->d</tt->, <tt->f32</tt->, …) as part of the function name.
-This makes it difficult to write generic code.
+<p>The C23 <code><h- data-h=str>&lt;math.h&gt;</h-></code> header also provides narrow rounding functions
+such as <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>faddl</h-></code>, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>f32sqrtf64</h-></code>, etc.
+that provide the six core ISO/IEC 605559 operations
+(addition, subtraction, multiplication, division, squareRoot, fusedMultiplyAdd)
+with an arbitrary destination type.
+</p>
+<p>These are not proposed due to wording complications and
+because it is tricky to align the C++ behavior with the C23 behavior.
+</p>
+<example-block><p><intro-></intro-> 
+<code><h- data-h=name>dsqrt</h-></code> in <code><h- data-h=str>&lt;tgmath.h&gt;</h-></code> computes a square root
+and yields a <code><h- data-h=kw_type>double</h-></code>, rounding only once.
+By contrast, <code><h- data-h=sym_par>(</h-><h- data-h=kw_type>double</h-><h- data-h=sym_par>)</h-> <h- data-h=name>sqrtl</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_par>)</h-></code> rounds twice,
+which may not yield the same result.
+</p>
+<p>Previous versions of this paper attempted to model this as a function
+</p><code-block><h- data-h=kw_type>double</h-> <h- data-h=name>dsqrt</h-><h- data-h=sym_par>(</h-><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-> <h- data-h=name>x</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-></code-block>
+<p>but the <code><h- data-h=str>&lt;tgmath.h&gt;</h-></code> version has undefined behavior if the argument is of a type
+whose representable values are not a strict subset
+of the values representable by <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code>.
+Consequently, if <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code> is 64-bit or 80-bit,
+calling <code><h- data-h=name>dsqrt</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_par>)</h-></code> where <code><h- data-h=name>x</h-></code> is <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float128_t</h-></code> or <code><h- data-h=kw_type>_Float128</h-></code>
+has undefined behavior in C,
+but would have well-defined (lossy) behavior in C++.
+</p></example-block>
+
+<p>These complications presented a significant challenge during LWG discussion,
+so with LEWG's consent,
+it was decided to drop the narrow rounding functions from the paper.
 </p>
 <note-block><p><intro-></intro-> 
-To solve this,
-R1 of the paper proposed additional function templates such as:
+The narrow rounding functions largely exist for academic reasons.
+The ISO/IEC 60559 standard mandates that for the six arithmetic operations
+specified in §5.4.1,
+any destination type must be supported.
+If the destination type is the same as the operand types or is wider,
+this is very easy to implement.
 </p>
-<code-block><h- data-h=kw>template</h-><h- data-h=sym_op>&lt;</h-><h- data-h=kw>class</h-> <h- data-h=name>T</h-><h- data-h=sym_punc>,</h-> <h- data-h=kw>class</h-> <h- data-h=name>F1</h-><h- data-h=sym_punc>,</h-> <h- data-h=kw>class</h-> <h- data-h=name>F2</h-><h- data-h=sym_op>&gt;</h->
-  <h- data-h=kw>constexpr</h-> <h- data-h=name>T</h-> <h- data-h=name>fadd</h-><h- data-h=sym_par>(</h-><h- data-h=name>F1</h-> <h- data-h=name>x</h-><h- data-h=sym_punc>,</h-> <h- data-h=name>F2</h-> <h- data-h=name>y</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-></code-block>
-
-<p>However, this would create a strange overload set with the existing <code><h- data-h=name>fadd</h-></code> functions
-(where the <code><h- data-h=name>f</h-></code> prefix indicates <code><h- data-h=kw_type>float</h-></code>).
-Notably, the integer overloads of <code><h- data-h=str>&lt;cmath&gt;</h-></code> functions
-are typically implemented function templates,
-and we don't really want to create an overload set with those.
-</p>
-<p>There is also no other obvious name we could use.
-We may not want to create overload sets with <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>fma</h-></code>, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrt</h-></code>,
-and <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>div</h-></code>,
-and use up some extremely valuable names like <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>add</h-></code>.
+<p>For narrower destination types,
+there is typically no hardware support and emulation comes at great cost.
+There is little to no user demand for such operations,
+in part because most applications rarely change the precision during computation.
+A developer typically decides on a single type (e.g. <code><h- data-h=kw_type>float</h-></code>)
+throughout the computation.
 </p></note-block>
-
-<p>Anyway, we provide only the functionality that is necessary for C compatibility,
-which is
-</p><ul>
-  <li>
-    concrete functions like <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>faddl</h-></code>, <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>f32sqrtf64</h-></code>, etc., and
-  </li>
-  <li>
-    overloaded functions like <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>fadd</h-></code>
-    which are meant to emulate the behavior of the <code><h- data-h=str>&lt;tgmath.h&gt;</h-></code> macro
-    by selecting between the <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code>→<code><h- data-h=kw_type>float</h-></code> and <code><h- data-h=kw_type>double</h-></code>→<code><h- data-h=kw_type>float</h-></code>
-    overloads.
-  </li>
-</ul>
 
 <h4 id=canonical-floating-point-representations-and-canonicalization><a class=para href=#canonical-floating-point-representations-and-canonicalization></a>3.1.3. Canonical floating-point representations and canonicalization</h4>
 
@@ -2397,31 +2408,23 @@ corresponds to one of <tt->FP_INT_*</tt-> rounding direction macros.
 <h- data-h=name>FP_FAST_FFMAL</h->
 <h- data-h=name>FP_FAST_DFMAL</h-></code-block>
 
-<h3 id=new-declarations-for-floatn_t><a class=para href=#new-declarations-for-floatn_t></a>3.4. New declarations for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code></h3>
+<h3 id=no-suffixed-declarations-for-floatn_t><a class=para href=#no-suffixed-declarations-for-floatn_t></a>3.4. No suffixed declarations for <code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code></h3>
 
 <p>C23 also provides suffixed versions of all the common mathematical
 functions with the <code><h- data-h=name>f</h-><i><h- data-h=name>N</h-></i></code> suffix and
-<code><h- data-h=name_type>float</h-><i><h- data-h=name_type>N</h-></i><h- data-h=name_type>_t</h-></code> parameters.
-While these are not particularly useful considering that the user can (and probably should)
-call the overloaded functions,
-the current design direction is for C++ to inherit suffixed functions;
-we already do so for <code><h- data-h=name>sqrtf</h-></code> and <code><h- data-h=name>sqrtl</h-></code>.
-It would make porting C code to C++ and vice versa needlessly difficult
-if the suffixed functions only existed in one standard,
-for seemingly no technical reason.
+<code><h- data-h=kw>_Float<i>N</i></h-></code> parameters.
+These suffixes were included in previous revision of the paper,
+but are no longer proposed.
+This is because there is the unresolved issue that <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-></code>
+may not be the same type as <code><h- data-h=kw_type>_Float32</h-></code>,
+which makes it problematic to define <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>sqrtf32</h-><h- data-h=sym_par>(</h-><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name_type>float32_t</h-><h- data-h=sym_par>)</h-></code> in C++.
+After all, the ABI may not be the same as that of <code><h- data-h=kw_type>_Float32</h-></code>,
+so the underlying libc function may not be callable directly.
+This issue is now being addressed in <a href="https://isocpp%2eorg/files/papers/P4504R0%2ehtml">[P4504R0]</a>.
 </p>
-<note-block><p><intro-></intro-> 
-In the case of the narrow rounding functions,
-C23 also has
-</p><ul>
-  <li>prefixed generic functions such as <code><h- data-h=name>f32add</h-></code>, and</li>
-  <li>prefixed concrete functions such as <code><h- data-h=name>f32addf64</h-></code>,</li>
-</ul>
-<p>as explained above.
-</p></note-block>
-
-<p>The pattern of always providing the suffixed versions is only broken by
-<code><h- data-h=name>fminimum</h-></code>, <code><h- data-h=name>fminimum_num</h-></code>, <code><h- data-h=name>fmaximum</h-></code>, and <code><h- data-h=name>fmaximum_num</h-></code>.
+<p>However, for consistency,
+<code><h- data-h=name>fminimum</h-></code>, <code><h- data-h=name>fminimum_num</h-></code>, <code><h- data-h=name>fmaximum</h-></code>, and <code><h- data-h=name>fmaximum_num</h-></code>
+receive <code><h- data-h=name>f</h-></code> and <code><h- data-h=name>l</h-></code> suffixes for <code><h- data-h=kw_type>float</h-></code> and <code><h- data-h=kw_type>long</h-> <h- data-h=kw_type>double</h-></code>.
 These functions were added to C++26 by <a href="https://wg21%2elink/p3008r6">[P3008R6]</a>,
 mostly to specify the behavior of atomic floating-point minimum/maximum
 in terms of the C23 functions.
@@ -3032,6 +3035,11 @@ and pointing out asymmetries with the behavior of <code><h- data-h=str>&lt;tgmat
 <span class=bib-author>Gonzalo Brito Gadeschi, David Sankel.</span>
 <span class=bib-title>Atomic floating-point min/max</span>
 <span class=bib-date>2025-06-19</span>
-<a href="https://www%2eopen-std%2eorg/jtc1/sc22/wg21/docs/papers/2025/p3008r6%2ehtml" class=bib-link>https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3008r6.html</a></div></div>
+<a href="https://www%2eopen-std%2eorg/jtc1/sc22/wg21/docs/papers/2025/p3008r6%2ehtml" class=bib-link>https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3008r6.html</a></div><div id=bib-item-P4504R0 class=bib-item>
+<a href="https://isocpp%2eorg/files/papers/P4504R0%2ehtml">[P4504R0]</a>
+<span class=bib-author>Jan Schultke.</span>
+<span class=bib-title>Using floatN_t = _FloatN;</span>
+<span class=bib-date>2026-12-13</span>
+<a href="https://isocpp%2eorg/files/papers/P4504R0%2ehtml" class=bib-link>https://isocpp.org/files/papers/P4504R0.html</a></div></div>
 </main></body>
 </html>
