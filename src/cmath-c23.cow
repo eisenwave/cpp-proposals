@@ -721,6 +721,30 @@ This is a problem because those changes could alter the result of functions such
 \tcode{signbit}, \ins{\tcode{issignaling}}, \tcode{isnormal}, \ins{\tcode{issubnormal}}, etc.
 (essentially of any function).
 
+\Bex{
+Concretely, consider the following example:
+\cppblock{
+void f(float);
+void g(float* x) { f(x[0]); }
+}
+
+When compiled with \tt{g++-17 -O2  -Wall -std=c++26 -m32}:
+\codeblock("asm"){
+"g(float*)":
+  mov     eax, DWORD PTR [esp+4]
+  fld     DWORD PTR [eax]
+  fstp    DWORD PTR [esp+4]
+  jmp     "f(float)"
+}
+
+The \code("asm"){fld} instruction loads \tcode{x[0]} onto the floating-point stack
+and performs conversion to the x87 extended-precision format,
+which alters its representation.
+If \tcode{f} is a function like \tcode{std::issignaling}
+that is meant to examine the raw bit pattern of the floating-point value,
+altering the bit pattern when passing by value is obviously problematic.
+}
+
 After extensive CWG discussion of the problem,
 it was suggested that the functions should take their parameter by \tcode{const&}.
 The existing incompatibility between C and C++ was also discussed in SG22
@@ -1406,6 +1430,9 @@ for the floating-point type \tcode{T} in the function signature
 
 Thanks to Hubert Tong for reviewing the library wording
 and pointing out asymmetries with the behavior of \header{tgmath.h} macros.
+
+Thanks to Joshua Cranmer for providing a concrete example
+in \ref("#classification-functions").
 
 \h2{References}
 

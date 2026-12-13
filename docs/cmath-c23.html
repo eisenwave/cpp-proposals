@@ -2339,6 +2339,26 @@ This is a problem because those changes could alter the result of functions such
 <code><h- data-h=name>signbit</h-></code>, <ins><code><h- data-h=name>issignaling</h-></code></ins>, <code><h- data-h=name>isnormal</h-></code>, <ins><code><h- data-h=name>issubnormal</h-></code></ins>, etc.
 (essentially of any function).
 </p>
+<example-block><p><intro-></intro-> 
+Concretely, consider the following example:
+</p><code-block><h- data-h=kw_type>void</h-> <h- data-h=name>f</h-><h- data-h=sym_par>(</h-><h- data-h=kw_type>float</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h->
+<h- data-h=kw_type>void</h-> <h- data-h=name>g</h-><h- data-h=sym_par>(</h-><h- data-h=kw_type>float</h-><h- data-h=sym_op>*</h-> <h- data-h=name>x</h-><h- data-h=sym_par>)</h-> <h- data-h=sym_brac>{</h-> <h- data-h=name>f</h-><h- data-h=sym_par>(</h-><h- data-h=name>x</h-><h- data-h=sym_sqr>[</h-><h- data-h=num>0</h-><h- data-h=sym_sqr>]</h-><h- data-h=sym_par>)</h-><h- data-h=sym_punc>;</h-> <h- data-h=sym_brac>}</h-></code-block>
+
+<p>When compiled with <tt->g++-17 -O2  -Wall -std=c++26 -m32</tt->:
+</p><code-block><h- data-h=str_dlim>"</h-><h- data-h=str>g(float*)</h-><h- data-h=str_dlim>"</h-><h- data-h=sym_op>:</h->
+  <h- data-h=name_inst>mov</h->     <h- data-h=name_var>eax</h-><h- data-h=sym_punc>,</h-> <h- data-h=kw_type>DWORD</h-> <h- data-h=kw_type>PTR</h-> <h- data-h=sym_sqr>[</h-><h- data-h=name_var>esp</h-><h- data-h=sym_op>+</h-><h- data-h=num>4</h-><h- data-h=sym_sqr>]</h->
+  <h- data-h=name_inst>fld</h->     <h- data-h=kw_type>DWORD</h-> <h- data-h=kw_type>PTR</h-> <h- data-h=sym_sqr>[</h-><h- data-h=name_var>eax</h-><h- data-h=sym_sqr>]</h->
+  <h- data-h=name_inst>fstp</h->    <h- data-h=kw_type>DWORD</h-> <h- data-h=kw_type>PTR</h-> <h- data-h=sym_sqr>[</h-><h- data-h=name_var>esp</h-><h- data-h=sym_op>+</h-><h- data-h=num>4</h-><h- data-h=sym_sqr>]</h->
+  <h- data-h=name_inst>jmp</h->     <h- data-h=str_dlim>"</h-><h- data-h=str>f(float)</h-><h- data-h=str_dlim>"</h-></code-block>
+
+<p>The <code><h- data-h=name_inst>fld</h-></code> instruction loads <code><h- data-h=name>x</h-><h- data-h=sym_sqr>[</h-><h- data-h=num>0</h-><h- data-h=sym_sqr>]</h-></code> onto the floating-point stack
+and performs conversion to the x87 extended-precision format,
+which alters its representation.
+If <code><h- data-h=name>f</h-></code> is a function like <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>issignaling</h-></code>
+that is meant to examine the raw bit pattern of the floating-point value,
+altering the bit pattern when passing by value is obviously problematic.
+</p></example-block>
+
 <p>After extensive CWG discussion of the problem,
 it was suggested that the functions should take their parameter by <code><h- data-h=kw>const</h-><h- data-h=sym_op>&amp;</h-></code>.
 The existing incompatibility between C and C++ was also discussed in SG22
@@ -3016,6 +3036,9 @@ for the floating-point type <code><h- data-h=name>T</h-></code> in the function 
 
 <p>Thanks to Hubert Tong for reviewing the library wording
 and pointing out asymmetries with the behavior of <code><h- data-h=str>&lt;tgmath.h&gt;</h-></code> macros.
+</p>
+<p>Thanks to Joshua Cranmer for providing a concrete example
+in <a href=#classification-functions>§3.2. Making classification functions take by <tt->const&amp;</tt-></a>.
 </p>
 <h2 id=references><a class=para href=#references></a>7. References</h2>
 
