@@ -1580,7 +1580,7 @@ if (theme !== null) {
 
 <dl>
   <dt>Document number:</dt> <dd><a href=https://wg21.link/P4355R2>P4355R2</a></dd>
-  <dt>Date:</dt>            <dd><tt->2026-11-28</tt-></dd>
+  <dt>Date:</dt>            <dd><tt->2026-12-14</tt-></dd>
   <dt>Audience:</dt>        <dd>LEWG</dd>
   <dt>Project:</dt>         <dd>ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21</dd>
   <dt>Reply-to:</dt>        <dd>Jan Schultke &lt;<a href=mailto:janschultke@gmail.com class=sans>janschultke@gmail.com</a>&gt;<br/>
@@ -1629,6 +1629,8 @@ if (theme !== null) {
 <a href=#strategy><h3>Strategy</h3></a>
 <div class=toc-num data-level=3>5.2</div>
 <a href=#handling-of-nan><h3>Handling of NaN</h3></a>
+<div class=toc-num data-level=4>5.2.1</div>
+<a href=#signaling-nans><h4>Signaling NaNs</h4></a>
 <div class=toc-num data-level=3>5.3</div>
 <a href=#floating-point-exceptions-and-errno><h3>Floating-point exceptions and <tt->errno</tt-></h3></a>
 <div class=toc-num data-level=3>5.4</div>
@@ -1660,15 +1662,13 @@ if (theme !== null) {
 <h2 id=changes-since-r1><a class=para href=#changes-since-r1></a>1. Changes since R1</h2>
 
 <p>The paper was seen by SG6 during the 2026-11 meeting in Búzios and forwarded to LEWG.
-The following changes were requested and made:
+The following changes were made, some at the request of SG6:
 </p>
 <ul>
   <li>Removed requirement to modify <code><h- data-h=name>errno</h-></code></li>
   <li>Made floating-point exceptions unspecified</li>
-  <li>
-    Relaxed requirements so that quiet NaN inputs are accepted in constant expressions
-    (but not signaling NaNs)
-  </li>
+  <li>Relaxed requirements so that NaN inputs are accepted in constant expressions</li>
+  <li>Extended the tables in <a href=#introduction>§3. Introduction</a> with AVX10.2 and LLVM entries</li>
   <li>Added reference to <a href=https://github.com/anishagg17/saturating-cast-fp class=sans>https://github.com/anishagg17/saturating-cast-fp</a></li>
 </ul>
 
@@ -1720,12 +1720,14 @@ Let's focus on the conversion from <code><h- data-h=name_type>float32_t</h-></co
   <tr>
     <th>Input</th>
     <th><a href=https://www.felixcloutier.com/x86/cvttss2si><tt->CVTTSS2SI</tt-></a><br/> (x86_64)</th>
+    <th><a href=https://docs.alexrp.com/x86/x86_intel_avx_10_2.pdf>VCVTTSS2SIS</a><br/> (AVX10.2)</th>
     <th><a href=https://docs.riscv.org/reference/isa/v20260120/unpriv/f-st-ext.html#20-1-7-single-precision-floating-point-conversion-and-move-instructions><tt->FCVT.W.S</tt-></a><br/> (RISC-V)</th>
     <th><a href=https://support.arm.com/documentation/dui0801/h/A64-Floating-point-Instructions/FCVTZS--scalar--integer-><tt->FCVTZS</tt-></a><br/> (AArch64)</th>
     <th><a href=https://webassembly.github.io/spec/core/exec/numerics.html#xref-exec-numerics-op-trunc-sat-mathrm-trunc-sat-s-m-n-z><tt->i32.trunc_sat_s_f32</tt-></a><br/> (WASM)</th>
   </tr>
   <tr>
     <td><math display=inline><mrow><mo>−</mo><mi>∞</mi></mrow></math></td>
+    <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
@@ -1737,9 +1739,11 @@ Let's focus on the conversion from <code><h- data-h=name_type>float32_t</h-></co
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
+    <td><code><h- data-h=name>INT32_MIN</h-></code></td>
   </tr>
   <tr>
     <td>small <math display=inline><mi>x</mi></math></td>
+    <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
@@ -1751,6 +1755,7 @@ Let's focus on the conversion from <code><h- data-h=name_type>float32_t</h-></co
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
+    <td><code><h- data-h=name>INT32_MAX</h-></code></td>
   </tr>
   <tr>
     <td><math display=inline><mrow><mo>+</mo><mi>∞</mi></mrow></math></td>
@@ -1758,10 +1763,12 @@ Let's focus on the conversion from <code><h- data-h=name_type>float32_t</h-></co
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
+    <td><code><h- data-h=name>INT32_MAX</h-></code></td>
   </tr>
   <tr>
     <td><math display=inline><mi>NaN</mi></math></td>
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
+    <td><code><h- data-h=num>0</h-></code></td>
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td><code><h- data-h=num>0</h-></code></td>
     <td><code><h- data-h=num>0</h-></code></td>
@@ -1788,11 +1795,30 @@ we can also compare how other languages handle this conversion:
 <table class="val-table center">
   <tr>
     <th>Input</th>
-    <th><a href=https://eel.is/c++draft/conv.fpint>C++</a></th>
-    <th><a href=https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast>Rust</a></th>
-    <th><a href=https://docs.oracle.com/javase/specs/jls/se24/html/jls-5.html#jls-5.1.3>Java</a></th>
-    <th><a href=https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions>C# (checked)</a></th>
-    <th><a href=https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions>C# (unchecked)</a></th>
+    <th>
+      <a href=https://eel.is/c++draft/conv.fpint>C++</a><br/>
+      <tt->(float)x</tt->
+    </th>
+    <th>
+      <a href=https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast>Rust</a><br/>
+      <tt->as i32</tt->
+    </th>
+    <th>
+      <a href=https://docs.oracle.com/javase/specs/jls/se24/html/jls-5.html#jls-5.1.3>Java</a><br/>
+      <tt->(float)x</tt->
+    </th>
+    <th>
+      <a href=https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions>C# (checked)</a><br/>
+      <tt->(float)x</tt->
+    </th>
+    <th>
+      <a href=https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions>C# (unchecked)</a><br/>
+      <tt->(float)x</tt->
+    </th>
+    <th>
+      <a href=https://llvm.org/docs/LangRef.html#llvm-fptosi-sat-intrinsic>LLVM</a><br/>
+      <tt->fptosi.sat.*</tt->
+    </th>
   </tr>
   <tr>
     <td><math display=inline><mrow><mo>−</mo><mi>∞</mi></mrow></math></td>
@@ -1801,6 +1827,7 @@ we can also compare how other languages handle this conversion:
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td>exception thrown</td>
     <td>unspecified</td>
+    <td><code><h- data-h=name>INT32_MIN</h-></code></td>
   </tr>
   <tr>
     <td><math display=inline><mrow><mo>−</mo><msup><mn>2</mn><mn>50</mn></msup></mrow></math></td>
@@ -1809,9 +1836,11 @@ we can also compare how other languages handle this conversion:
     <td><code><h- data-h=name>INT32_MIN</h-></code></td>
     <td>exception thrown</td>
     <td>unspecified</td>
+    <td><code><h- data-h=name>INT32_MIN</h-></code></td>
   </tr>
   <tr>
     <td>small <math display=inline><mi>x</mi></math></td>
+    <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
     <td><code><h- data-h=name>trunc</h-><h- data-h=sym_par>(</h-><math display=inline><mi>x</mi></math><h- data-h=sym_par>)</h-></code></td>
@@ -1825,6 +1854,7 @@ we can also compare how other languages handle this conversion:
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td>exception thrown</td>
     <td>unspecified</td>
+    <td><code><h- data-h=name>INT32_MAX</h-></code></td>
   </tr>
   <tr>
     <td><math display=inline><mrow><mo>+</mo><mi>∞</mi></mrow></math></td>
@@ -1833,6 +1863,7 @@ we can also compare how other languages handle this conversion:
     <td><code><h- data-h=name>INT32_MAX</h-></code></td>
     <td>exception thrown</td>
     <td>unspecified</td>
+    <td><code><h- data-h=name>INT32_MAX</h-></code></td>
   </tr>
   <tr>
     <td><math display=inline><mi>NaN</mi></math></td>
@@ -1841,6 +1872,7 @@ we can also compare how other languages handle this conversion:
     <td><code><h- data-h=num>0</h-></code></td>
     <td>exception thrown</td>
     <td>unspecified</td>
+    <td><code><h- data-h=num>0</h-></code></td>
   </tr>
 </table>
 
@@ -2019,7 +2051,8 @@ shown in <a href=#hardware-support>§3.1. Hardware support</a>.
 <h3 id=handling-of-nan><a class=para href=#handling-of-nan></a>5.2. Handling of NaN</h3>
 
 <p>The proposed behavior is to return zero for NaN inputs,
-which matches the aforementioned precedent.
+which matches the precedent in
+<a href=#hardware-support>§3.1. Hardware support</a> and <a href=#comparison-with-other-languages>§3.2. Comparison with other languages</a>.
 </p>
 <p>One could also match the RISC-V <tt->FCVT.W.S</tt-> behavior
 of returning <tt->INT32_MAX</tt-> for NaN inputs instead of zero,
@@ -2028,6 +2061,43 @@ If <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>isfini
 the result of the saturating cast also provides information about which
 non-finite value was passed in
 (<math display=inline><mrow><mo>−</mo><mi>∞</mi></mrow></math>, <math display=inline><mi>+</mi><mi>∞</mi></math>, or <math display=inline><mi>NaN</mi></math>).
+</p>
+<p>Yet another option would be to make NaN inputs undefined behavior,
+but this introduces UB into an operation that otherwise has a wide contract.
+NaNs would then also require special handling,
+and forgetting to handle NaNs could be a safety issue,
+which is especially problematic considering that infinities and NaNs can arise
+naturally and surprisingly in floating-point computations.
+</p>
+<h4 id=signaling-nans><a class=para href=#signaling-nans></a>5.2.1. Signaling NaNs</h4>
+
+<p>Signaling NaNs are silently ignored, just like quiet NaNs.
+This matches the precedent set by Rust, Java, LLVM,
+and matches the behavior of the instructions discussed in <a href=#hardware-support>§3.1. Hardware support</a>,
+where both signaling and quiet NaNs result in zero.
+</p>
+<p>To understand this design decision,
+consider that there is a spectrum of solutions for handling NaNs:
+</p><ul>
+  <li>
+    One extreme is making Nan inputs undefined behavior.
+    This has the clear benefit of resulting in a single instruction on RISC-V,
+    given that <tt->FCVT.W.S</tt-> does not yield zero for NaN inputs.
+  </li>
+  <li>
+    The other extreme is treating all NaNs as zero.
+    This has the clear benefit of having a wide contract and matching the behavior
+    of various languages and hardware instructions exactly.
+  </li>
+</ul>
+
+<p>Any kind of middle-ground where signaling NaNs are treated specially
+gets neither of those benefits:
+the behavior for quiet NaNs still wouldn't match <tt->FCVT.W.S</tt->,
+and extra <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>issignaling</h-></code> checks would be required.
+An early idea was to only reject signaling NaNs during constant evaluation,
+but this would just create asymmetry between runtime and compile-time behavior
+and would invite extra <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>issignaling</h-></code> checks during constant evaluation.
 </p>
 <h3 id=floating-point-exceptions-and-errno><a class=para href=#floating-point-exceptions-and-errno></a>5.3. Floating-point exceptions and <tt->errno</tt-></h3>
 
@@ -2064,9 +2134,7 @@ so runtime cost is inevitable.
 (including for NaN inputs)
 and since it does not interact with <code><h- data-h=name>errno</h-></code>
 (unlike <code><h- data-h=str>&lt;cmath&gt;</h-></code> functions),
-all calls to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>saturating_cast</h-></code> are constant expressions,
-except for signaling NaN inputs.
-Silently ignoring signaling NaNs would simply be wrong.
+all calls to <code><h- data-h=name>std</h-><h- data-h=sym_op>::</h-><h- data-h=name>saturating_cast</h-></code> are constant expressions.
 </p>
 <h3 id=other-saturating-operations><a class=para href=#other-saturating-operations></a>5.5. Other saturating operations</h3>
 
@@ -2275,9 +2343,6 @@ In general, floating-point math functions in C++ should follow those error handl
 signed or unsigned integer type<del>s</del> (<a href=https://eel.is/c++draft/basic.fundamental>[basic.fundamental]</a>).
 <ins><code><h- data-h=name>T</h-></code> is a signed or unsigned integer type or
 a cv-unqualified floating-point type.</ins></p>
-
-<p><ins><i>Constant When</i>:
-<code><h- data-h=name>x</h-></code> is not a signaling NaN.</ins></p>
 
 <p><i>Returns</i>:
 <ins>If <code><h- data-h=name>x</h-></code> is NaN, zero.

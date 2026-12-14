@@ -6,7 +6,7 @@
 ){
 \dl{
   \dt{Document number:} \dd{\docnum{P4355R2}}
-  \dt{Date:}            \dd{\tt{2026-11-28}}
+  \dt{Date:}            \dd{\tt{2026-12-14}}
   \dt{Audience:}        \dd{LEWG}
   \dt{Project:}         \dd{ISO/IEC 14882 Programming Languages — C++, ISO/IEC JTC1/SC22/WG21}
   \dt{Reply-to:}        \dd{Jan Schultke <\mail{janschultke@gmail.com}>\br
@@ -28,15 +28,13 @@
 \h2{Changes since R1}
 
 The paper was seen by SG6 during the 2026-11 meeting in Búzios and forwarded to LEWG.
-The following changes were requested and made:
+The following changes were made, some at the request of SG6:
 
 \ul{
   \li{Removed requirement to modify \tcode{errno}}
   \li{Made floating-point exceptions unspecified}
-  \li{
-    Relaxed requirements so that quiet NaN inputs are accepted in constant expressions
-    (but not signaling NaNs)
-  }
+  \li{Relaxed requirements so that NaN inputs are accepted in constant expressions}
+  \li{Extended the tables in \ref("#introduction") with AVX10.2 and LLVM entries}
   \li{Added reference to \url{https://github.com/anishagg17/saturating-cast-fp}}
 }
 
@@ -88,12 +86,14 @@ Let's focus on the conversion from \tcode{float32_t} to \tcode{int32_t}.
   \tr{
     \th{Input}
     \th{\ref("https://www.felixcloutier.com/x86/cvttss2si"){\tt{CVTTSS2SI}}\br (x86_64)}
+    \th{\ref("https://docs.alexrp.com/x86/x86_intel_avx_10_2.pdf"){VCVTTSS2SIS}\br (AVX10.2)}
     \th{\ref("https://docs.riscv.org/reference/isa/v20260120/unpriv/f-st-ext.html#20-1-7-single-precision-floating-point-conversion-and-move-instructions"){\tt{FCVT.W.S}}\br (RISC-V)}
     \th{\ref("https://support.arm.com/documentation/dui0801/h/A64-Floating-point-Instructions/FCVTZS--scalar--integer-"){\tt{FCVTZS}}\br (AArch64)}
     \th{\ref("https://webassembly.github.io/spec/core/exec/numerics.html#xref-exec-numerics-op-trunc-sat-mathrm-trunc-sat-s-m-n-z"){\tt{i32.trunc_sat_s_f32}}\br (WASM)}
   }
   \tr{
     \td{\math{\mrow{\mo{−}\mi{∞}}}}
+    \td{\tcode{INT32_MIN}}
     \td{\tcode{INT32_MIN}}
     \td{\tcode{INT32_MIN}}
     \td{\tcode{INT32_MIN}}
@@ -105,9 +105,11 @@ Let's focus on the conversion from \tcode{float32_t} to \tcode{int32_t}.
     \td{\tcode{INT32_MIN}}
     \td{\tcode{INT32_MIN}}
     \td{\tcode{INT32_MIN}}
+    \td{\tcode{INT32_MIN}}
   }
   \tr{
     \td{small \math{\mi{x}}}
+    \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
@@ -119,6 +121,7 @@ Let's focus on the conversion from \tcode{float32_t} to \tcode{int32_t}.
     \td{\tcode{INT32_MAX}}
     \td{\tcode{INT32_MAX}}
     \td{\tcode{INT32_MAX}}
+    \td{\tcode{INT32_MAX}}
   }
   \tr{
     \td{\math{\mrow{\mo{+}\mi{∞}}}}
@@ -126,10 +129,12 @@ Let's focus on the conversion from \tcode{float32_t} to \tcode{int32_t}.
     \td{\tcode{INT32_MAX}}
     \td{\tcode{INT32_MAX}}
     \td{\tcode{INT32_MAX}}
+    \td{\tcode{INT32_MAX}}
   }
   \tr{
     \td{\math{\mi{NaN}}}
     \td{\tcode{INT32_MIN}}
+    \td{\tcode{0}}
     \td{\tcode{INT32_MAX}}
     \td{\tcode{0}}
     \td{\tcode{0}}
@@ -156,11 +161,30 @@ we can also compare how other languages handle this conversion:
 \table(class="val-table center"){
   \tr{
     \th{Input}
-    \th{\ref("https://eel.is/c++draft/conv.fpint"){C++}}
-    \th{\ref("https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast"){Rust}}
-    \th{\ref("https://docs.oracle.com/javase/specs/jls/se24/html/jls-5.html#jls-5.1.3"){Java}}
-    \th{\ref("https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions"){C# (checked)}}
-    \th{\ref("https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions"){C# (unchecked)}}
+    \th{
+      \ref("https://eel.is/c++draft/conv.fpint"){C++}\br
+      \tt{(float)x}
+    }
+    \th{
+      \ref("https://doc.rust-lang.org/reference/expressions/operator-expr.html#numeric-cast"){Rust}\br
+      \tt{as i32}
+    }
+    \th{
+      \ref("https://docs.oracle.com/javase/specs/jls/se24/html/jls-5.html#jls-5.1.3"){Java}\br
+      \tt{(float)x}
+    }
+    \th{
+      \ref("https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions"){C# (checked)}\br
+      \tt{(float)x}
+    }
+    \th{
+      \ref("https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/conversions#1032-explicit-numeric-conversions"){C# (unchecked)}\br
+      \tt{(float)x}
+    }
+    \th{
+      \ref("https://llvm.org/docs/LangRef.html#llvm-fptosi-sat-intrinsic"){LLVM}\br
+      \tt{fptosi.sat.*}
+    }
   }
   \tr{
     \td{\math{\mrow{\mo{−}\mi{∞}}}}
@@ -169,6 +193,7 @@ we can also compare how other languages handle this conversion:
     \td{\tcode{INT32_MIN}}
     \td{exception thrown}
     \td{unspecified}
+    \td{\tcode{INT32_MIN}}
   }
   \tr{
     \td{\math{\mrow{\mo{−}\msup{\mn{2}\mn{50}}}}}
@@ -177,9 +202,11 @@ we can also compare how other languages handle this conversion:
     \td{\tcode{INT32_MIN}}
     \td{exception thrown}
     \td{unspecified}
+    \td{\tcode{INT32_MIN}}
   }
   \tr{
     \td{small \math{\mi{x}}}
+    \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
     \td{\tcode{trunc(\math{\mi{x}})}}
@@ -193,6 +220,7 @@ we can also compare how other languages handle this conversion:
     \td{\tcode{INT32_MAX}}
     \td{exception thrown}
     \td{unspecified}
+    \td{\tcode{INT32_MAX}}
   }
   \tr{
     \td{\math{\mrow{\mo{+}\mi{∞}}}}
@@ -201,6 +229,7 @@ we can also compare how other languages handle this conversion:
     \td{\tcode{INT32_MAX}}
     \td{exception thrown}
     \td{unspecified}
+    \td{\tcode{INT32_MAX}}
   }
   \tr{
     \td{\math{\mi{NaN}}}
@@ -209,6 +238,7 @@ we can also compare how other languages handle this conversion:
     \td{\tcode{0}}
     \td{exception thrown}
     \td{unspecified}
+    \td{\tcode{0}}
   }
 }
 
@@ -395,7 +425,8 @@ shown in \ref("#hardware-support").
 \h3{Handling of NaN}
 
 The proposed behavior is to return zero for NaN inputs,
-which matches the aforementioned precedent.
+which matches the precedent in
+\ref("#hardware-support") and \ref("#comparison-with-other-languages").
 
 One could also match the RISC-V \tt{FCVT.W.S} behavior
 of returning \tt{INT32_MAX} for NaN inputs instead of zero,
@@ -404,6 +435,43 @@ If \tcode{std::isfinite(x)} is \tcode{false} for the original input,
 the result of the saturating cast also provides information about which
 non-finite value was passed in
 (\math{\mrow{\mo{−}\mi{∞}}}, \math{\mi{+}\mi{∞}}, or \math{\mi{NaN}}).
+
+Yet another option would be to make NaN inputs undefined behavior,
+but this introduces UB into an operation that otherwise has a wide contract.
+NaNs would then also require special handling,
+and forgetting to handle NaNs could be a safety issue,
+which is especially problematic considering that infinities and NaNs can arise
+naturally and surprisingly in floating-point computations.
+
+\h4{Signaling NaNs}
+
+Signaling NaNs are silently ignored, just like quiet NaNs.
+This matches the precedent set by Rust, Java, LLVM,
+and matches the behavior of the instructions discussed in \ref("#hardware-support"),
+where both signaling and quiet NaNs result in zero.
+
+To understand this design decision,
+consider that there is a spectrum of solutions for handling NaNs:
+\ul{
+  \li{
+    One extreme is making Nan inputs undefined behavior.
+    This has the clear benefit of resulting in a single instruction on RISC-V,
+    given that \tt{FCVT.W.S} does not yield zero for NaN inputs.
+  }
+  \li{
+    The other extreme is treating all NaNs as zero.
+    This has the clear benefit of having a wide contract and matching the behavior
+    of various languages and hardware instructions exactly.
+  }
+}
+
+Any kind of middle-ground where signaling NaNs are treated specially
+gets neither of those benefits:
+the behavior for quiet NaNs still wouldn't match \tt{FCVT.W.S},
+and extra \tcode{std::issignaling} checks would be required.
+An early idea was to only reject signaling NaNs during constant evaluation,
+but this would just create asymmetry between runtime and compile-time behavior
+and would invite extra \tcode{std::issignaling} checks during constant evaluation.
 
 \h3{Floating-point exceptions and \tt{errno}}
 
@@ -440,9 +508,7 @@ Since \tcode{std::saturating_cast} always has a defined result
 (including for NaN inputs)
 and since it does not interact with \tcode{errno}
 (unlike \header{cmath} functions),
-all calls to \tcode{std::saturating_cast} are constant expressions,
-except for signaling NaN inputs.
-Silently ignoring signaling NaNs would simply be wrong.
+all calls to \tcode{std::saturating_cast} are constant expressions.
 
 \h3{Other saturating operations}
 
@@ -575,9 +641,6 @@ template<class R, class T>
 signed or unsigned integer type\del{s}\iref{basic.fundamental}.
 \ins{\tcode{T} is a signed or unsigned integer type or
 a cv-unqualified floating-point type.}
-
-\ins{\constantwhen
-\tcode{x} is not a signaling NaN.}
 
 \returns
 \ins{If \tcode{x} is NaN, zero.
